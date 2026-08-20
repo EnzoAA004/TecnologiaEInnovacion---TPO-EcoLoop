@@ -1,0 +1,278 @@
+import Link from "next/link";
+import {
+  ArrowLeftRight,
+  BarChart3,
+  CheckCircle2,
+  Clock3,
+  Coffee,
+  History,
+  Home,
+  PackageCheck,
+  QrCode,
+  RotateCcw,
+} from "lucide-react";
+import {
+  getDashboardData,
+  getGlobalMetrics,
+  getLocationById,
+  locations,
+} from "@/lib/demo-data";
+
+type DashboardProps = {
+  searchParams: Promise<{
+    location?: string;
+  }>;
+};
+
+export default async function Dashboard({ searchParams }: DashboardProps) {
+  const params = await searchParams;
+  const locationId = params.location ?? "palermo";
+  const location = getLocationById(locationId) ?? locations[0];
+  const data = getDashboardData(location.id);
+  const global = getGlobalMetrics();
+
+  return (
+    <main className="min-h-screen bg-[#f7faf6]">
+      <header className="border-b border-ink/10 bg-white/88 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-4 sm:px-8 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-mint text-leaf">
+              <Coffee className="h-6 w-6" />
+            </div>
+            <div>
+              <p className="text-sm font-medium text-moss">Dashboard comercio</p>
+              <h1 className="text-2xl font-semibold text-ink">{location.name}</h1>
+            </div>
+          </div>
+          <nav className="flex flex-wrap gap-2">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 rounded-lg border border-ink/10 bg-white px-3 py-2 text-sm font-semibold text-ink hover:border-leaf/40"
+            >
+              <Home className="h-4 w-4" />
+              Landing
+            </Link>
+            {locations.map((demoLocation) => (
+              <Link
+                key={demoLocation.id}
+                href={`/dashboard?location=${demoLocation.id}`}
+                className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                  demoLocation.id === location.id
+                    ? "bg-ink text-white"
+                    : "border border-ink/10 bg-white text-ink hover:border-leaf/40"
+                }`}
+              >
+                {demoLocation.neighborhood}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </header>
+
+      <section className="mx-auto grid max-w-7xl gap-5 px-5 py-6 sm:px-8 lg:grid-cols-[1fr_320px]">
+        <div className="grid gap-5">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              icon={<PackageCheck className="h-5 w-5" />}
+              label="Disponibles"
+              value={data.available}
+              tone="green"
+            />
+            <StatCard
+              icon={<ArrowLeftRight className="h-5 w-5" />}
+              label="En circulacion"
+              value={data.inCirculation}
+              tone="blue"
+            />
+            <StatCard
+              icon={<RotateCcw className="h-5 w-5" />}
+              label="Devoluciones"
+              value={data.todayReturns}
+              tone="clay"
+            />
+            <StatCard
+              icon={<BarChart3 className="h-5 w-5" />}
+              label="Reutilizaciones"
+              value={data.totalReuse}
+              tone="dark"
+            />
+          </div>
+
+          <section className="rounded-xl border border-ink/10 bg-white p-5 shadow-sm">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-semibold uppercase tracking-wide text-moss">
+                  Operacion diaria
+                </p>
+                <h2 className="mt-1 text-2xl font-semibold text-ink">Accesos rapidos</h2>
+              </div>
+              <p className="text-sm text-ink/60">
+                Etapa 1: vista demo con datos mock, sin cambios persistentes.
+              </p>
+            </div>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <button className="flex items-center justify-between rounded-lg bg-leaf px-5 py-4 text-left font-semibold text-white shadow-soft transition hover:bg-moss">
+                <span>
+                  <span className="block">Entregar envase</span>
+                  <span className="mt-1 block text-sm font-normal text-white/75">
+                    Escaneo o ingreso manual en Etapa 3.
+                  </span>
+                </span>
+                <QrCode className="h-6 w-6" />
+              </button>
+              <button className="flex items-center justify-between rounded-lg border border-ink/10 bg-mint px-5 py-4 text-left font-semibold text-ink transition hover:border-leaf/40">
+                <span>
+                  <span className="block">Recibir devolucion</span>
+                  <span className="mt-1 block text-sm font-normal text-ink/65">
+                    Validaciones reales en una etapa posterior.
+                  </span>
+                </span>
+                <RotateCcw className="h-6 w-6 text-leaf" />
+              </button>
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-ink/10 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-semibold uppercase tracking-wide text-moss">Stock</p>
+                <h2 className="mt-1 text-2xl font-semibold text-ink">Envases del local</h2>
+              </div>
+              <span className="rounded-full bg-mint px-3 py-1 text-sm font-semibold text-moss">
+                {data.totalContainers} envases
+              </span>
+            </div>
+            <div className="mt-5 overflow-hidden rounded-lg border border-ink/10">
+              <div className="hidden grid-cols-[1fr_1fr_1fr_1fr] bg-ink px-4 py-3 text-sm font-semibold text-white md:grid">
+                <span>Codigo</span>
+                <span>Estado</span>
+                <span>Reusos</span>
+                <span>Ultimo movimiento</span>
+              </div>
+              <div className="divide-y divide-ink/10">
+                {data.containers.map((container) => (
+                  <div
+                    key={container.id}
+                    className="grid gap-3 px-4 py-4 md:grid-cols-[1fr_1fr_1fr_1fr] md:items-center"
+                  >
+                    <div className="font-semibold text-ink">{container.qrCode}</div>
+                    <StatusBadge status={container.status} />
+                    <div className="text-sm text-ink/70">{container.reuseCount} ciclos</div>
+                    <div className="text-sm text-ink/60">
+                      {formatDate(container.lastMovementAt)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <aside className="grid gap-5 self-start">
+          <section className="rounded-xl border border-ink/10 bg-ink p-5 text-white shadow-sm">
+            <p className="text-sm text-white/60">Red EcoLoop</p>
+            <h2 className="mt-1 text-2xl font-semibold">Metricas globales</h2>
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <MiniMetric label="Envases" value={global.totalContainers} />
+              <MiniMetric label="Locales" value={global.activeLocations} />
+              <MiniMetric label="Reusos" value={global.totalReuse} />
+              <MiniMetric label="Retorno" value={`${global.returnRate}%`} />
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-ink/10 bg-white p-5 shadow-sm">
+            <div className="flex items-center gap-2">
+              <History className="h-5 w-5 text-leaf" />
+              <h2 className="text-lg font-semibold text-ink">Movimientos recientes</h2>
+            </div>
+            <div className="mt-4 grid gap-3">
+              {data.recentMovements.map((movement) => (
+                <div key={movement.id} className="rounded-lg bg-[#f7faf6] p-3">
+                  <p className="font-semibold text-ink">
+                    {movement.type === "RETURN" ? "Devolucion" : "Entrega"}{" "}
+                    {movement.containerQrCode}
+                  </p>
+                  <p className="mt-1 flex items-center gap-1 text-sm text-ink/60">
+                    <Clock3 className="h-3.5 w-3.5" />
+                    {formatDate(movement.timestamp)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-leaf/20 bg-mint p-5">
+            <CheckCircle2 className="h-6 w-6 text-leaf" />
+            <h2 className="mt-3 font-semibold text-ink">Listo para Etapa 2</h2>
+            <p className="mt-2 text-sm leading-6 text-ink/70">
+              La pantalla ya separa datos demo, metricas y vistas del comercio para conectar
+              persistencia sin rehacer la UI.
+            </p>
+          </section>
+        </aside>
+      </section>
+    </main>
+  );
+}
+
+function StatCard({
+  icon,
+  label,
+  value,
+  tone,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: number;
+  tone: "green" | "blue" | "clay" | "dark";
+}) {
+  const tones = {
+    green: "bg-mint text-leaf",
+    blue: "bg-skysoft text-ink",
+    clay: "bg-[#fff1eb] text-clay",
+    dark: "bg-ink text-white",
+  };
+
+  return (
+    <article className="rounded-xl border border-ink/10 bg-white p-5 shadow-sm">
+      <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${tones[tone]}`}>
+        {icon}
+      </div>
+      <p className="mt-5 text-3xl font-semibold text-ink">{value}</p>
+      <p className="mt-1 text-sm font-medium text-ink/60">{label}</p>
+    </article>
+  );
+}
+
+function StatusBadge({ status }: { status: "DISPONIBLE" | "EN_CIRCULACION" }) {
+  const available = status === "DISPONIBLE";
+
+  return (
+    <span
+      className={`inline-flex w-fit items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold ${
+        available ? "bg-mint text-moss" : "bg-skysoft text-ink"
+      }`}
+    >
+      {available ? <PackageCheck className="h-4 w-4" /> : <ArrowLeftRight className="h-4 w-4" />}
+      {status}
+    </span>
+  );
+}
+
+function MiniMetric({ label, value }: { label: string; value: number | string }) {
+  return (
+    <div className="rounded-lg bg-white/10 p-3">
+      <p className="text-xl font-semibold">{value}</p>
+      <p className="mt-1 text-xs text-white/60">{label}</p>
+    </div>
+  );
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(value));
+}

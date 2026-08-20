@@ -37,3 +37,43 @@ No forma parte del MVP inicial:
 - hardware especializado.
 
 La especificación funcional detallada está en [`docs/MVP_SPEC.md`](docs/MVP_SPEC.md).
+
+## Estado actual
+
+Etapa 1 implementada:
+
+- proyecto inicializado con Next.js, TypeScript y Tailwind CSS;
+- landing publica con explicacion del circuito, puntos de devolucion y acceso demo;
+- dashboard de comercio con datos demo para Palermo, Belgrano y Microcentro;
+- metricas basicas, stock por local y movimientos recientes usando datos mock.
+
+Las etapas siguientes agregaran persistencia, entrega/devolucion real, vista publica de envase y QR.
+
+## Requisitos
+
+- Node.js 20 o superior.
+- npm.
+
+## Instalacion y ejecucion local
+
+```bash
+npm install
+npm run dev
+```
+
+Luego abrir:
+
+- `http://localhost:3000` para la landing;
+- `http://localhost:3000/dashboard?location=palermo` para el dashboard de Eco Cafe Palermo;
+- `http://localhost:3000/dashboard?location=belgrano` para cambiar al comercio de Belgrano.
+
+## Verificacion
+
+```bash
+npm run lint
+npm run build
+```
+
+## Variables de entorno
+
+Etapa 1 no requiere variables de entorno.
