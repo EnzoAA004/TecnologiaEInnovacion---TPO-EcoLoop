@@ -40,14 +40,16 @@ La especificación funcional detallada está en [`docs/MVP_SPEC.md`](docs/MVP_SP
 
 ## Estado actual
 
-Etapa 1 implementada:
+Etapa 2 implementada:
 
-- proyecto inicializado con Next.js, TypeScript y Tailwind CSS;
+- proyecto Next.js con TypeScript y Tailwind CSS;
 - landing publica con explicacion del circuito, puntos de devolucion y acceso demo;
-- dashboard de comercio con datos demo para Palermo, Belgrano y Microcentro;
-- metricas basicas, stock por local y movimientos recientes usando datos mock.
+- persistencia local con Prisma ORM y SQLite;
+- seed demo idempotente con Palermo, Belgrano, Recoleta, 10 envases y movimientos historicos;
+- dashboard de comercio conectado a la base de datos real en modo lectura;
+- metricas por comercio y globales calculadas desde envases y movimientos persistidos.
 
-Las etapas siguientes agregaran persistencia, entrega/devolucion real, vista publica de envase y QR.
+Las etapas siguientes agregaran entrega/devolucion real, vista publica de envase y QR.
 
 ## Requisitos
 
@@ -58,6 +60,8 @@ Las etapas siguientes agregaran persistencia, entrega/devolucion real, vista pub
 
 ```bash
 npm install
+npm run db:migrate -- --name init
+npm run db:seed
 npm run dev
 ```
 
@@ -66,6 +70,25 @@ Luego abrir:
 - `http://localhost:3000` para la landing;
 - `http://localhost:3000/dashboard?location=palermo` para el dashboard de Eco Cafe Palermo;
 - `http://localhost:3000/dashboard?location=belgrano` para cambiar al comercio de Belgrano.
+- `http://localhost:3000/dashboard?location=recoleta` para cambiar al comercio de Recoleta.
+
+## Base de datos local
+
+La app usa SQLite mediante Prisma. La URL local esta documentada en `.env.example`:
+
+```bash
+DATABASE_URL="file:./dev.db"
+```
+
+Comandos utiles:
+
+```bash
+npm run db:generate
+npm run db:migrate -- --name init
+npm run db:seed
+```
+
+El seed no genera datos aleatorios: puede ejecutarse varias veces y deja una demo consistente con `ECO-001` disponible para la siguiente etapa.
 
 ## Verificacion
 
@@ -76,4 +99,8 @@ npm run build
 
 ## Variables de entorno
 
-Etapa 1 no requiere variables de entorno.
+Crear `.env` a partir de `.env.example`:
+
+```bash
+DATABASE_URL="file:./dev.db"
+```

@@ -1,0 +1,62 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum ContainerStatus {
+  AVAILABLE
+  IN_CIRCULATION
+  UNAVAILABLE
+}
+
+enum MovementType {
+  REGISTERED
+  HANDED_OUT
+  RETURNED
+  MARKED_UNAVAILABLE
+}
+
+model Location {
+  id           String      @id @default(cuid())
+  slug         String      @unique
+  name         String
+  address      String
+  neighborhood String
+  active       Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  containers   Container[]
+  movementsOut Movement[]  @relation("MovementFromLocation")
+  movementsIn  Movement[]  @relation("MovementToLocation")
+}
+
+model Container {
+  id                String          @id @default(cuid())
+  qrCode            String          @unique
+  type              String
+  status            ContainerStatus @default(AVAILABLE)
+  currentLocationId String?
+  currentLocation   Location?       @relation(fields: [currentLocationId], references: [id])
+  reuseCount        Int             @default(0)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  movements         Movement[]
+}
+
+model Movement {
+  id             String       @id @default(cuid())
+  containerId    String
+  container      Container    @relation(fields: [containerId], references: [id], onDelete: Cascade)
+  type           MovementType
+  fromLocationId String?
+  fromLocation   Location?    @relation("MovementFromLocation", fields: [fromLocationId], references: [id])
+  toLocationId   String?
+  toLocation     Location?    @relation("MovementToLocation", fields: [toLocationId], references: [id])
+  createdAt      DateTime     @default(now())
+
+  @@index([containerId, createdAt])
+  @@index([fromLocationId])
+  @@index([toLocationId])
+}

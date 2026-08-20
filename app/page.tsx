@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Building2, MapPin, QrCode, Recycle, ShieldCheck } from "lucide-react";
-import { getGlobalMetrics, locations } from "@/lib/demo-data";
+import { getLandingData } from "@/lib/repositories/ecoloop";
 
 const steps = [
   {
@@ -17,8 +17,8 @@ const steps = [
   },
 ];
 
-export default function Home() {
-  const metrics = getGlobalMetrics();
+export default async function Home() {
+  const { locations, global } = await getLandingData();
 
   return (
     <main className="min-h-screen">
@@ -63,17 +63,17 @@ export default function Home() {
               <QrCode className="h-10 w-10 text-mint" />
             </div>
             <div className="mt-6 grid grid-cols-2 gap-3">
-              <Metric label="Envases" value={metrics.totalContainers} />
-              <Metric label="Locales" value={metrics.activeLocations} />
-              <Metric label="Disponibles" value={metrics.available} />
-              <Metric label="En circulacion" value={metrics.inCirculation} />
+              <Metric label="Envases" value={global.totalContainers} />
+              <Metric label="Locales" value={global.activeLocations} />
+              <Metric label="Disponibles" value={global.available} />
+              <Metric label="En circulacion" value={global.inCirculation} />
             </div>
           </div>
           <div className="mt-5 grid gap-3">
             {locations.map((location) => (
               <Link
                 key={location.id}
-                href={`/dashboard?location=${location.id}`}
+                href={`/dashboard?location=${location.slug}`}
                 className="flex items-center justify-between rounded-lg border border-ink/10 bg-white px-4 py-3 transition hover:border-leaf/40 hover:bg-mint/60"
               >
                 <span>

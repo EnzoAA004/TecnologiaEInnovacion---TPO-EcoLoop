@@ -5,18 +5,15 @@ import {
   CheckCircle2,
   Clock3,
   Coffee,
+  CircleAlert,
   History,
   Home,
   PackageCheck,
   QrCode,
   RotateCcw,
 } from "lucide-react";
-import {
-  getDashboardData,
-  getGlobalMetrics,
-  getLocationById,
-  locations,
-} from "@/lib/demo-data";
+import type { ContainerStatus, MovementType } from "@prisma/client";
+import { getDashboardData } from "@/lib/repositories/ecoloop";
 
 type DashboardProps = {
   searchParams: Promise<{
@@ -27,9 +24,8 @@ type DashboardProps = {
 export default async function Dashboard({ searchParams }: DashboardProps) {
   const params = await searchParams;
   const locationId = params.location ?? "palermo";
-  const location = getLocationById(locationId) ?? locations[0];
-  const data = getDashboardData(location.id);
-  const global = getGlobalMetrics();
+  const data = await getDashboardData(locationId);
+  const { location, locations, global } = data;
 
   return (
     <main className="min-h-screen bg-[#f7faf6]">
@@ -55,9 +51,9 @@ export default async function Dashboard({ searchParams }: DashboardProps) {
             {locations.map((demoLocation) => (
               <Link
                 key={demoLocation.id}
-                href={`/dashboard?location=${demoLocation.id}`}
+                href={`/dashboard?location=${demoLocation.slug}`}
                 className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
-                  demoLocation.id === location.id
+                  demoLocation.slug === location.slug
                     ? "bg-ink text-white"
                     : "border border-ink/10 bg-white text-ink hover:border-leaf/40"
                 }`}
@@ -75,25 +71,25 @@ export default async function Dashboard({ searchParams }: DashboardProps) {
             <StatCard
               icon={<PackageCheck className="h-5 w-5" />}
               label="Disponibles"
-              value={data.available}
+              value={data.metrics.available}
               tone="green"
             />
             <StatCard
               icon={<ArrowLeftRight className="h-5 w-5" />}
               label="En circulacion"
-              value={data.inCirculation}
+              value={data.metrics.inCirculation}
               tone="blue"
             />
             <StatCard
-              icon={<RotateCcw className="h-5 w-5" />}
-              label="Devoluciones"
-              value={data.todayReturns}
+              icon={<CircleAlert className="h-5 w-5" />}
+              label="No disponibles"
+              value={data.metrics.unavailable}
               tone="clay"
             />
             <StatCard
               icon={<BarChart3 className="h-5 w-5" />}
               label="Reutilizaciones"
-              value={data.totalReuse}
+              value={data.metrics.totalReuse}
               tone="dark"
             />
           </div>
@@ -107,7 +103,7 @@ export default async function Dashboard({ searchParams }: DashboardProps) {
                 <h2 className="mt-1 text-2xl font-semibold text-ink">Accesos rapidos</h2>
               </div>
               <p className="text-sm text-ink/60">
-                Etapa 1: vista demo con datos mock, sin cambios persistentes.
+                Etapa 2: dashboard de lectura conectado a SQLite con Prisma.
               </p>
             </div>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -115,7 +111,7 @@ export default async function Dashboard({ searchParams }: DashboardProps) {
                 <span>
                   <span className="block">Entregar envase</span>
                   <span className="mt-1 block text-sm font-normal text-white/75">
-                    Escaneo o ingreso manual en Etapa 3.
+                    Accion real planificada para Etapa 3.
                   </span>
                 </span>
                 <QrCode className="h-6 w-6" />
@@ -124,7 +120,7 @@ export default async function Dashboard({ searchParams }: DashboardProps) {
                 <span>
                   <span className="block">Recibir devolucion</span>
                   <span className="mt-1 block text-sm font-normal text-ink/65">
-                    Validaciones reales en una etapa posterior.
+                    Flujo de devolucion planificado para Etapa 3.
                   </span>
                 </span>
                 <RotateCcw className="h-6 w-6 text-leaf" />
@@ -139,7 +135,7 @@ export default async function Dashboard({ searchParams }: DashboardProps) {
                 <h2 className="mt-1 text-2xl font-semibold text-ink">Envases del local</h2>
               </div>
               <span className="rounded-full bg-mint px-3 py-1 text-sm font-semibold text-moss">
-                {data.totalContainers} envases
+                {data.metrics.totalContainers} envases
               </span>
             </div>
             <div className="mt-5 overflow-hidden rounded-lg border border-ink/10">
@@ -147,7 +143,7 @@ export default async function Dashboard({ searchParams }: DashboardProps) {
                 <span>Codigo</span>
                 <span>Estado</span>
                 <span>Reusos</span>
-                <span>Ultimo movimiento</span>
+                <span>Ubicacion actual</span>
               </div>
               <div className="divide-y divide-ink/10">
                 {data.containers.map((container) => (
@@ -159,7 +155,10 @@ export default async function Dashboard({ searchParams }: DashboardProps) {
                     <StatusBadge status={container.status} />
                     <div className="text-sm text-ink/70">{container.reuseCount} ciclos</div>
                     <div className="text-sm text-ink/60">
-                      {formatDate(container.lastMovementAt)}
+                      {container.currentLocationName}
+                      <span className="block text-xs text-ink/45">
+                        {container.currentLocationNeighborhood}
+                      </span>
                     </div>
                   </div>
                 ))}
@@ -178,6 +177,10 @@ export default async function Dashboard({ searchParams }: DashboardProps) {
               <MiniMetric label="Reusos" value={global.totalReuse} />
               <MiniMetric label="Retorno" value={`${global.returnRate}%`} />
             </div>
+            <div className="mt-3 rounded-lg bg-white/10 p-3">
+              <p className="text-xl font-semibold">{data.metrics.returnRate}%</p>
+              <p className="mt-1 text-xs text-white/60">Retorno local</p>
+            </div>
           </section>
 
           <section className="rounded-xl border border-ink/10 bg-white p-5 shadow-sm">
@@ -189,12 +192,11 @@ export default async function Dashboard({ searchParams }: DashboardProps) {
               {data.recentMovements.map((movement) => (
                 <div key={movement.id} className="rounded-lg bg-[#f7faf6] p-3">
                   <p className="font-semibold text-ink">
-                    {movement.type === "RETURN" ? "Devolucion" : "Entrega"}{" "}
-                    {movement.containerQrCode}
+                    {movementLabel(movement.type)} {movement.containerQrCode}
                   </p>
                   <p className="mt-1 flex items-center gap-1 text-sm text-ink/60">
                     <Clock3 className="h-3.5 w-3.5" />
-                    {formatDate(movement.timestamp)}
+                    {formatDate(movement.createdAt)}
                   </p>
                 </div>
               ))}
@@ -203,10 +205,10 @@ export default async function Dashboard({ searchParams }: DashboardProps) {
 
           <section className="rounded-xl border border-leaf/20 bg-mint p-5">
             <CheckCircle2 className="h-6 w-6 text-leaf" />
-            <h2 className="mt-3 font-semibold text-ink">Listo para Etapa 2</h2>
+            <h2 className="mt-3 font-semibold text-ink">Base persistida activa</h2>
             <p className="mt-2 text-sm leading-6 text-ink/70">
-              La pantalla ya separa datos demo, metricas y vistas del comercio para conectar
-              persistencia sin rehacer la UI.
+              La informacion visible proviene de SQLite y queda lista para conectar las
+              operaciones reales en la Etapa 3.
             </p>
           </section>
         </aside>
@@ -244,17 +246,24 @@ function StatCard({
   );
 }
 
-function StatusBadge({ status }: { status: "DISPONIBLE" | "EN_CIRCULACION" }) {
-  const available = status === "DISPONIBLE";
+function StatusBadge({ status }: { status: ContainerStatus }) {
+  const available = status === "AVAILABLE";
+  const unavailable = status === "UNAVAILABLE";
 
   return (
     <span
       className={`inline-flex w-fit items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold ${
-        available ? "bg-mint text-moss" : "bg-skysoft text-ink"
+        available ? "bg-mint text-moss" : unavailable ? "bg-[#fff1eb] text-clay" : "bg-skysoft text-ink"
       }`}
     >
-      {available ? <PackageCheck className="h-4 w-4" /> : <ArrowLeftRight className="h-4 w-4" />}
-      {status}
+      {available ? (
+        <PackageCheck className="h-4 w-4" />
+      ) : unavailable ? (
+        <CircleAlert className="h-4 w-4" />
+      ) : (
+        <ArrowLeftRight className="h-4 w-4" />
+      )}
+      {statusLabel(status)}
     </span>
   );
 }
@@ -268,11 +277,32 @@ function MiniMetric({ label, value }: { label: string; value: number | string })
   );
 }
 
-function formatDate(value: string) {
+function formatDate(value: string | Date) {
   return new Intl.DateTimeFormat("es-AR", {
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(value));
+}
+
+function statusLabel(status: ContainerStatus) {
+  const labels: Record<ContainerStatus, string> = {
+    AVAILABLE: "DISPONIBLE",
+    IN_CIRCULATION: "EN CIRCULACION",
+    UNAVAILABLE: "NO DISPONIBLE",
+  };
+
+  return labels[status];
+}
+
+function movementLabel(type: MovementType) {
+  const labels: Record<MovementType, string> = {
+    REGISTERED: "Registro",
+    HANDED_OUT: "Entrega",
+    RETURNED: "Devolucion",
+    MARKED_UNAVAILABLE: "Marcado no disponible",
+  };
+
+  return labels[type];
 }
