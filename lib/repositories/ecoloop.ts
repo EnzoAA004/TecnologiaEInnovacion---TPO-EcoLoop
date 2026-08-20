@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
-import type { ContainerStatus, MovementType } from "@prisma/client";
+import type { ContainerStatus, MovementType, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 
 export type LocationSummary = {
@@ -58,6 +58,41 @@ export type DashboardData = {
   recentMovements: RecentMovement[];
   global: GlobalMetrics;
 };
+
+export type ContainerOperationPreview = {
+  id: string;
+  qrCode: string;
+  type: string;
+  status: ContainerStatus;
+  reuseCount: number;
+  currentLocationName: string | null;
+  currentLocationNeighborhood: string | null;
+};
+
+export type ContainerOperationResult = {
+  qrCode: string;
+  status: ContainerStatus;
+  currentLocationSlug: string | null;
+  reuseCount: number;
+  movementId: string;
+};
+
+export class EcoLoopDomainError extends Error {
+  constructor(
+    public readonly code:
+      | "LOCATION_NOT_FOUND"
+      | "CONTAINER_NOT_FOUND"
+      | "CONTAINER_ALREADY_IN_CIRCULATION"
+      | "CONTAINER_UNAVAILABLE"
+      | "CONTAINER_IN_ANOTHER_LOCATION"
+      | "CONTAINER_ALREADY_AVAILABLE"
+      | "INVALID_OPERATION",
+    message: string,
+  ) {
+    super(message);
+    this.name = "EcoLoopDomainError";
+  }
+}
 
 export const getLandingData = cache(async () => {
   const [locations, global] = await Promise.all([getActiveLocations(), getGlobalMetrics()]);
@@ -175,6 +210,172 @@ export const getDashboardData = cache(async (locationSlug: string): Promise<Dash
   };
 });
 
+export const getContainerOperationPreview = cache(
+  async (qrCode: string): Promise<ContainerOperationPreview | null> => {
+    const normalizedQrCode = normalizeQrCode(qrCode);
+
+    if (!normalizedQrCode) {
+      return null;
+    }
+
+    const container = await prisma.container.findUnique({
+      where: { qrCode: normalizedQrCode },
+      select: {
+        id: true,
+        qrCode: true,
+        type: true,
+        status: true,
+        reuseCount: true,
+        currentLocation: {
+          select: {
+            name: true,
+            neighborhood: true,
+          },
+        },
+      },
+    });
+
+    if (!container) {
+      return null;
+    }
+
+    return {
+      id: container.id,
+      qrCode: container.qrCode,
+      type: container.type,
+      status: container.status,
+      reuseCount: container.reuseCount,
+      currentLocationName: container.currentLocation?.name ?? null,
+      currentLocationNeighborhood: container.currentLocation?.neighborhood ?? null,
+    };
+  },
+);
+
+export async function getLocationBySlug(locationSlug: string): Promise<LocationSummary> {
+  const location = await prisma.location.findUnique({
+    where: { slug: locationSlug },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      address: true,
+      neighborhood: true,
+      active: true,
+    },
+  });
+
+  if (!location) {
+    throw new EcoLoopDomainError("LOCATION_NOT_FOUND", "No encontramos ese comercio demo.");
+  }
+
+  return location;
+}
+
+export async function handOutContainer({
+  qrCode,
+  locationSlug,
+}: {
+  qrCode: string;
+  locationSlug: string;
+}): Promise<ContainerOperationResult> {
+  const normalizedQrCode = normalizeQrCode(qrCode);
+
+  if (!normalizedQrCode) {
+    throw new EcoLoopDomainError("CONTAINER_NOT_FOUND", "Ingresa un codigo de envase valido.");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const location = await getLocationBySlugInTransaction(tx, locationSlug);
+    const container = await getContainerByQrInTransaction(tx, normalizedQrCode);
+
+    assertContainerCanBeHandedOut(container, location.id);
+
+    const updatedContainer = await tx.container.update({
+      where: { id: container.id },
+      data: {
+        status: "IN_CIRCULATION",
+        currentLocationId: null,
+      },
+      select: {
+        qrCode: true,
+        status: true,
+        reuseCount: true,
+      },
+    });
+
+    const movement = await tx.movement.create({
+      data: {
+        containerId: container.id,
+        type: "HANDED_OUT",
+        fromLocationId: location.id,
+        toLocationId: null,
+      },
+      select: { id: true },
+    });
+
+    return {
+      qrCode: updatedContainer.qrCode,
+      status: updatedContainer.status,
+      currentLocationSlug: null,
+      reuseCount: updatedContainer.reuseCount,
+      movementId: movement.id,
+    };
+  });
+}
+
+export async function returnContainer({
+  qrCode,
+  locationSlug,
+}: {
+  qrCode: string;
+  locationSlug: string;
+}): Promise<ContainerOperationResult> {
+  const normalizedQrCode = normalizeQrCode(qrCode);
+
+  if (!normalizedQrCode) {
+    throw new EcoLoopDomainError("CONTAINER_NOT_FOUND", "Ingresa un codigo de envase valido.");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const location = await getLocationBySlugInTransaction(tx, locationSlug);
+    const container = await getContainerByQrInTransaction(tx, normalizedQrCode);
+
+    assertContainerCanBeReturned(container);
+
+    const updatedContainer = await tx.container.update({
+      where: { id: container.id },
+      data: {
+        status: "AVAILABLE",
+        currentLocationId: location.id,
+        reuseCount: { increment: 1 },
+      },
+      select: {
+        qrCode: true,
+        status: true,
+        reuseCount: true,
+      },
+    });
+
+    const movement = await tx.movement.create({
+      data: {
+        containerId: container.id,
+        type: "RETURNED",
+        fromLocationId: null,
+        toLocationId: location.id,
+      },
+      select: { id: true },
+    });
+
+    return {
+      qrCode: updatedContainer.qrCode,
+      status: updatedContainer.status,
+      currentLocationSlug: location.slug,
+      reuseCount: updatedContainer.reuseCount,
+      movementId: movement.id,
+    };
+  });
+}
+
 async function getActiveLocations(): Promise<LocationSummary[]> {
   return prisma.location.findMany({
     where: { active: true },
@@ -222,10 +423,105 @@ async function getGlobalMetrics(): Promise<GlobalMetrics> {
   };
 }
 
+type TransactionClient = Prisma.TransactionClient;
+
+async function getLocationBySlugInTransaction(tx: TransactionClient, locationSlug: string) {
+  const location = await tx.location.findUnique({
+    where: { slug: locationSlug },
+    select: { id: true, slug: true, name: true },
+  });
+
+  if (!location) {
+    throw new EcoLoopDomainError("LOCATION_NOT_FOUND", "No encontramos ese comercio demo.");
+  }
+
+  return location;
+}
+
+async function getContainerByQrInTransaction(tx: TransactionClient, qrCode: string) {
+  const container = await tx.container.findUnique({
+    where: { qrCode },
+    select: {
+      id: true,
+      qrCode: true,
+      status: true,
+      currentLocationId: true,
+      currentLocation: {
+        select: {
+          name: true,
+        },
+      },
+    },
+  });
+
+  if (!container) {
+    throw new EcoLoopDomainError("CONTAINER_NOT_FOUND", "No encontramos un envase con ese codigo.");
+  }
+
+  return container;
+}
+
+function assertContainerCanBeHandedOut(
+  container: Awaited<ReturnType<typeof getContainerByQrInTransaction>>,
+  locationId: string,
+) {
+  if (container.status === "IN_CIRCULATION") {
+    throw new EcoLoopDomainError(
+      "CONTAINER_ALREADY_IN_CIRCULATION",
+      `El envase ${container.qrCode} ya esta en circulacion.`,
+    );
+  }
+
+  if (container.status === "UNAVAILABLE") {
+    throw new EcoLoopDomainError(
+      "CONTAINER_UNAVAILABLE",
+      `El envase ${container.qrCode} no esta disponible para entrega.`,
+    );
+  }
+
+  if (container.status !== "AVAILABLE") {
+    throw new EcoLoopDomainError("INVALID_OPERATION", "La operacion no es valida para este envase.");
+  }
+
+  if (container.currentLocationId !== locationId) {
+    const locationName = container.currentLocation?.name ?? "otro comercio";
+    throw new EcoLoopDomainError(
+      "CONTAINER_IN_ANOTHER_LOCATION",
+      `El envase ${container.qrCode} esta disponible en ${locationName}, no en este comercio.`,
+    );
+  }
+}
+
+function assertContainerCanBeReturned(
+  container: Awaited<ReturnType<typeof getContainerByQrInTransaction>>,
+) {
+  if (container.status === "AVAILABLE") {
+    throw new EcoLoopDomainError(
+      "CONTAINER_ALREADY_AVAILABLE",
+      `El envase ${container.qrCode} ya figura como disponible.`,
+    );
+  }
+
+  if (container.status === "UNAVAILABLE") {
+    throw new EcoLoopDomainError(
+      "CONTAINER_UNAVAILABLE",
+      `El envase ${container.qrCode} no puede recibirse porque esta no disponible.`,
+    );
+  }
+
+  if (container.status !== "IN_CIRCULATION") {
+    throw new EcoLoopDomainError("INVALID_OPERATION", "La operacion no es valida para este envase.");
+  }
+}
+
 function calculateReturnRate(returns: number, handouts: number) {
   if (handouts === 0) {
     return 0;
   }
 
   return Math.round((returns / handouts) * 100);
+}
+
+function normalizeQrCode(qrCode: string) {
+  return qrCode.trim().toUpperCase();
 }

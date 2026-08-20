@@ -14,18 +14,21 @@ const demoLocations = [
     name: "Eco Cafe Palermo",
     address: "Guatemala 4820, CABA (demo)",
     neighborhood: "Palermo",
+    createdAt: new Date("2026-08-10T08:00:00-03:00"),
   },
   {
     slug: "belgrano",
     name: "Eco Cafe Belgrano",
     address: "Juramento 2190, CABA (demo)",
     neighborhood: "Belgrano",
+    createdAt: new Date("2026-08-10T08:05:00-03:00"),
   },
   {
     slug: "recoleta",
     name: "Eco Cafe Recoleta",
     address: "Av. Santa Fe 1820, CABA (demo)",
     neighborhood: "Recoleta",
+    createdAt: new Date("2026-08-10T08:10:00-03:00"),
   },
 ];
 
@@ -80,18 +83,23 @@ const movementDefinitions: Array<{
 ];
 
 async function main() {
+  assertDemoDatabase();
+
+  await prisma.movement.deleteMany();
+  await prisma.container.deleteMany();
+  await prisma.location.deleteMany();
+
   const locationsBySlug = new Map<string, { id: string }>();
 
   for (const location of demoLocations) {
-    const savedLocation = await prisma.location.upsert({
-      where: { slug: location.slug },
-      create: {
-        ...location,
+    const savedLocation = await prisma.location.create({
+      data: {
+        slug: location.slug,
+        name: location.name,
+        address: location.address,
+        neighborhood: location.neighborhood,
         active: true,
-      },
-      update: {
-        ...location,
-        active: true,
+        createdAt: location.createdAt,
       },
       select: { id: true, slug: true },
     });
@@ -106,18 +114,9 @@ async function main() {
       ? locationsBySlug.get(demoContainer.currentLocationSlug)?.id
       : undefined;
 
-    const savedContainer = await prisma.container.upsert({
-      where: { qrCode: demoContainer.qrCode },
-      create: {
+    const savedContainer = await prisma.container.create({
+      data: {
         qrCode: demoContainer.qrCode,
-        type: demoContainer.type,
-        status: demoContainer.status,
-        reuseCount: demoContainer.reuseCount,
-        currentLocationId: locationId,
-        createdAt: demoContainer.createdAt,
-        updatedAt: demoContainer.updatedAt,
-      },
-      update: {
         type: demoContainer.type,
         status: demoContainer.status,
         reuseCount: demoContainer.reuseCount,
@@ -130,8 +129,6 @@ async function main() {
 
     containersByQr.set(savedContainer.qrCode, { id: savedContainer.id });
   }
-
-  await prisma.movement.deleteMany();
 
   for (const demoMovement of movementDefinitions) {
     const containerId = containersByQr.get(demoMovement.containerQrCode)?.id;
@@ -155,6 +152,16 @@ async function main() {
         createdAt: demoMovement.createdAt,
       },
     });
+  }
+}
+
+function assertDemoDatabase() {
+  const databaseUrl = process.env.DATABASE_URL ?? "";
+
+  if (!databaseUrl.includes("dev.db")) {
+    throw new Error(
+      "Demo reset aborted: DATABASE_URL must point to the local development SQLite dev.db.",
+    );
   }
 }
 

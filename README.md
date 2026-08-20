@@ -40,16 +40,20 @@ La especificación funcional detallada está en [`docs/MVP_SPEC.md`](docs/MVP_SP
 
 ## Estado actual
 
-Etapa 2 implementada:
+Etapa 3 implementada:
 
 - proyecto Next.js con TypeScript y Tailwind CSS;
 - landing publica con explicacion del circuito, puntos de devolucion y acceso demo;
 - persistencia local con Prisma ORM y SQLite;
 - seed demo idempotente con Palermo, Belgrano, Recoleta, 10 envases y movimientos historicos;
-- dashboard de comercio conectado a la base de datos real en modo lectura;
-- metricas por comercio y globales calculadas desde envases y movimientos persistidos.
+- dashboard de comercio conectado a la base de datos real;
+- entrega real de envases disponibles desde el comercio actual;
+- recepcion real de devoluciones en cualquier comercio adherido;
+- movimientos `HANDED_OUT` y `RETURNED` registrados atomicamente junto con el cambio de estado;
+- metricas por comercio y globales calculadas desde envases y movimientos persistidos;
+- actividad reciente por comercio en el dashboard.
 
-Las etapas siguientes agregaran entrega/devolucion real, vista publica de envase y QR.
+Las etapas siguientes agregaran vista publica completa del consumidor, QR grafico y lectura por camara.
 
 ## Requisitos
 
@@ -86,9 +90,31 @@ Comandos utiles:
 npm run db:generate
 npm run db:migrate -- --name init
 npm run db:seed
+npm run db:reset-demo
 ```
 
-El seed no genera datos aleatorios: puede ejecutarse varias veces y deja una demo consistente con `ECO-001` disponible para la siguiente etapa.
+El comando `npm run db:reset-demo` aplica migraciones pendientes y vuelve a cargar datos demo deterministas. Esta pensado solo para desarrollo local con `DATABASE_URL="file:./dev.db"` y el seed aborta si la URL no apunta a `dev.db`.
+
+Despues del reset demo:
+
+- hay 3 comercios activos;
+- hay 10 envases;
+- los movimientos historicos vuelven al estado inicial;
+- `ECO-001` queda `AVAILABLE` en Eco Cafe Palermo con `reuseCount` 7.
+
+## Flujo demo Etapa 3
+
+1. Abrir `http://localhost:3000/dashboard?location=palermo`.
+2. Entrar en **Entregar envase**.
+3. Ingresar `ECO-001` como codigo escaneado manualmente.
+4. Confirmar la entrega.
+5. `ECO-001` queda `IN_CIRCULATION`, sin ubicacion actual, con un movimiento `HANDED_OUT` desde Palermo.
+6. Abrir `http://localhost:3000/dashboard?location=belgrano`.
+7. Entrar en **Recibir devolucion**.
+8. Ingresar `ECO-001` y confirmar.
+9. `ECO-001` queda `AVAILABLE` en Eco Cafe Belgrano, `reuseCount` sube a 8 y se registra un movimiento `RETURNED` hacia Belgrano.
+
+Las pantallas muestran mensajes claros para codigo inexistente, entrega duplicada, devolucion duplicada, envase no disponible y envase disponible en otro comercio.
 
 ## Verificacion
 

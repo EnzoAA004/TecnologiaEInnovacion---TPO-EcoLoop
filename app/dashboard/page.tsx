@@ -103,28 +103,34 @@ export default async function Dashboard({ searchParams }: DashboardProps) {
                 <h2 className="mt-1 text-2xl font-semibold text-ink">Accesos rapidos</h2>
               </div>
               <p className="text-sm text-ink/60">
-                Etapa 2: dashboard de lectura conectado a SQLite con Prisma.
+                Escaneo simulado por ingreso manual del codigo del QR.
               </p>
             </div>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              <button className="flex items-center justify-between rounded-lg bg-leaf px-5 py-4 text-left font-semibold text-white shadow-soft transition hover:bg-moss">
+              <Link
+                href={`/dashboard/entregar?location=${location.slug}`}
+                className="flex items-center justify-between rounded-lg bg-leaf px-5 py-4 text-left font-semibold text-white shadow-soft transition hover:bg-moss"
+              >
                 <span>
                   <span className="block">Entregar envase</span>
                   <span className="mt-1 block text-sm font-normal text-white/75">
-                    Accion real planificada para Etapa 3.
+                    Marca el envase como en circulacion.
                   </span>
                 </span>
                 <QrCode className="h-6 w-6" />
-              </button>
-              <button className="flex items-center justify-between rounded-lg border border-ink/10 bg-mint px-5 py-4 text-left font-semibold text-ink transition hover:border-leaf/40">
+              </Link>
+              <Link
+                href={`/dashboard/recibir?location=${location.slug}`}
+                className="flex items-center justify-between rounded-lg border border-ink/10 bg-mint px-5 py-4 text-left font-semibold text-ink transition hover:border-leaf/40"
+              >
                 <span>
                   <span className="block">Recibir devolucion</span>
                   <span className="mt-1 block text-sm font-normal text-ink/65">
-                    Flujo de devolucion planificado para Etapa 3.
+                    Vuelve a dejar el envase disponible.
                   </span>
                 </span>
                 <RotateCcw className="h-6 w-6 text-leaf" />
-              </button>
+              </Link>
             </div>
           </section>
 
@@ -186,13 +192,14 @@ export default async function Dashboard({ searchParams }: DashboardProps) {
           <section className="rounded-xl border border-ink/10 bg-white p-5 shadow-sm">
             <div className="flex items-center gap-2">
               <History className="h-5 w-5 text-leaf" />
-              <h2 className="text-lg font-semibold text-ink">Movimientos recientes</h2>
+              <h2 className="text-lg font-semibold text-ink">Actividad reciente</h2>
             </div>
             <div className="mt-4 grid gap-3">
               {data.recentMovements.map((movement) => (
                 <div key={movement.id} className="rounded-lg bg-[#f7faf6] p-3">
                   <p className="font-semibold text-ink">
-                    {movementLabel(movement.type)} {movement.containerQrCode}
+                    {movement.containerQrCode} · {movementLabel(movement.type)} ·{" "}
+                    {movementLocationLabel(movement)}
                   </p>
                   <p className="mt-1 flex items-center gap-1 text-sm text-ink/60">
                     <Clock3 className="h-3.5 w-3.5" />
@@ -207,8 +214,7 @@ export default async function Dashboard({ searchParams }: DashboardProps) {
             <CheckCircle2 className="h-6 w-6 text-leaf" />
             <h2 className="mt-3 font-semibold text-ink">Base persistida activa</h2>
             <p className="mt-2 text-sm leading-6 text-ink/70">
-              La informacion visible proviene de SQLite y queda lista para conectar las
-              operaciones reales en la Etapa 3.
+              Las entregas y devoluciones actualizan envases, movimientos y metricas en SQLite.
             </p>
           </section>
         </aside>
@@ -299,10 +305,25 @@ function statusLabel(status: ContainerStatus) {
 function movementLabel(type: MovementType) {
   const labels: Record<MovementType, string> = {
     REGISTERED: "Registro",
-    HANDED_OUT: "Entrega",
-    RETURNED: "Devolucion",
+    HANDED_OUT: "Entregado",
+    RETURNED: "Devuelto",
     MARKED_UNAVAILABLE: "Marcado no disponible",
   };
 
   return labels[type];
+}
+
+function movementLocationLabel(movement: {
+  type: MovementType;
+  fromLocationName: string | null;
+  toLocationName: string | null;
+}) {
+  const locationName =
+    movement.type === "HANDED_OUT" ? movement.fromLocationName : movement.toLocationName;
+
+  return simplifyLocationName(locationName ?? "Sin local");
+}
+
+function simplifyLocationName(locationName: string) {
+  return locationName.replace("Eco Cafe ", "");
 }
