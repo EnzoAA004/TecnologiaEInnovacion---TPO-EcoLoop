@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   EcoLoopDomainError,
+  getLocationBySlug,
   handOutContainer,
   returnContainer,
 } from "@/lib/repositories/ecoloop";
@@ -28,16 +29,17 @@ async function runOperation(kind: OperationKind, formData: FormData) {
       revalidateContainerViews(result.qrCode);
       redirect(
         `/dashboard/entregar?location=${location}&success=${encodeURIComponent(
-          `Envase ${result.qrCode} entregado correctamente.`,
+          `Envase ${result.qrCode} entregado correctamente. Ahora figura en circulacion.`,
         )}`,
       );
     }
 
     const result = await returnContainer({ qrCode: code, locationSlug: location });
+    const targetLocation = await getLocationBySlug(location);
     revalidateContainerViews(result.qrCode);
     redirect(
       `/dashboard/recibir?location=${location}&success=${encodeURIComponent(
-        `Envase ${result.qrCode} recibido correctamente.`,
+        `Envase ${result.qrCode} recibido correctamente. Ya esta disponible en ${targetLocation.name}.`,
       )}`,
     );
   } catch (error) {

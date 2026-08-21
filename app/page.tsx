@@ -1,19 +1,28 @@
 import Link from "next/link";
-import { ArrowRight, Building2, MapPin, QrCode, Recycle, ShieldCheck } from "lucide-react";
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  Building2,
+  Coffee,
+  MapPin,
+  QrCode,
+  Recycle,
+  ShieldCheck,
+} from "lucide-react";
 import { getLandingData } from "@/lib/repositories/ecoloop";
 
 const steps = [
   {
-    title: "1. Retira",
-    text: "El comercio entrega un envase EcoLoop identificado con un codigo unico.",
+    title: "Entrega",
+    text: "La cafeteria escanea el QR y entrega un envase reutilizable.",
   },
   {
-    title: "2. Usa",
-    text: "El consumidor consulta el estado desde el QR sin crear una cuenta.",
+    title: "QR",
+    text: "El consumidor escanea con su celular y ve el estado sin instalar una app.",
   },
   {
-    title: "3. Devuelve",
-    text: "Cualquier punto adherido registra la devolucion y el envase queda listo para reutilizar.",
+    title: "Devolucion",
+    text: "Otro comercio registra la devolucion y el envase suma una reutilizacion.",
   },
 ];
 
@@ -29,19 +38,26 @@ export default async function Home() {
             Demo academica para cafeterias de CABA
           </div>
           <h1 className="max-w-3xl text-4xl font-semibold leading-tight text-ink sm:text-5xl lg:text-6xl">
-            EcoLoop gestiona envases reutilizables con trazabilidad simple.
+            EcoLoop es una red tecnologica de envases reutilizables.
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-8 text-ink/70">
-            Una experiencia web mobile-first para simular entrega, circulacion y devolucion
-            de envases con QR en una red de cafeterias demo.
+            Para cafeterias y consumidores: entrega, QR, devolucion y reutilizacion en una
+            experiencia web simple preparada para una demo academica real.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link
               href="/dashboard?location=palermo"
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-leaf px-5 py-3 font-semibold text-white shadow-soft transition hover:bg-moss"
             >
-              Acceso demo comercio
+              Ver demo para comercios
               <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/envase/ECO-001"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-ink/15 bg-white px-5 py-3 font-semibold text-ink transition hover:border-leaf/40 hover:text-moss"
+            >
+              Consultar mi envase
+              <QrCode className="h-4 w-4" />
             </Link>
             <Link
               href="#devolucion"
@@ -61,6 +77,11 @@ export default async function Home() {
                 <h2 className="mt-1 text-2xl font-semibold">Demo operativa</h2>
               </div>
               <QrCode className="h-10 w-10 text-mint" />
+            </div>
+            <div className="mt-6 grid gap-3">
+              <FlowLine icon={<Coffee className="h-4 w-4" />} text="Cafeteria entrega" />
+              <FlowLine icon={<QrCode className="h-4 w-4" />} text="Consumidor consulta QR" />
+              <FlowLine icon={<ArrowLeftRight className="h-4 w-4" />} text="Otro punto recibe" />
             </div>
             <div className="mt-6 grid grid-cols-2 gap-3">
               <Metric label="Envases" value={global.totalContainers} />
@@ -140,6 +161,15 @@ function Metric({ label, value }: { label: string; value: number }) {
     <div className="rounded-lg bg-white/10 p-4">
       <p className="text-2xl font-semibold">{value}</p>
       <p className="mt-1 text-sm text-white/60">{label}</p>
+    </div>
+  );
+}
+
+function FlowLine({ icon, text }: { icon: React.ReactNode; text: string }) {
+  return (
+    <div className="flex items-center gap-3 rounded-lg bg-white/10 px-3 py-2 text-sm font-medium text-white/80">
+      <span className="text-mint">{icon}</span>
+      {text}
     </div>
   );
 }

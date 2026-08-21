@@ -41,7 +41,7 @@ export default async function PublicContainerPage({ params }: PublicContainerPag
           </span>
         </header>
 
-        <section className="mt-8 rounded-xl border border-ink/10 bg-white p-5 shadow-sm">
+        <section className="mt-7 rounded-xl border border-ink/10 bg-white p-5 shadow-sm">
           <div className={`flex h-12 w-12 items-center justify-center rounded-lg ${state.iconTone}`}>
             {state.icon}
           </div>
@@ -68,8 +68,8 @@ export default async function PublicContainerPage({ params }: PublicContainerPag
 
         <section className="mt-4 grid gap-3 sm:grid-cols-3">
           <Info label="Codigo" value={container.qrCode} />
-          <Info label="Tipo" value={container.type} />
           <Info label="Reutilizaciones" value={`${container.reuseCount} registradas`} />
+          <Info label="Tipo" value={container.type} />
         </section>
 
         {container.status === "AVAILABLE" && container.currentLocation ? (
@@ -79,7 +79,7 @@ export default async function PublicContainerPage({ params }: PublicContainerPag
               <div>
                 <h2 className="font-semibold text-ink">Disponible para una nueva entrega</h2>
                 <p className="mt-1 leading-7 text-ink/70">
-                  Este envase se encuentra disponible en {container.currentLocation.name}.
+                  Actualmente se encuentra en {container.currentLocation.name}.
                 </p>
                 <p className="mt-2 text-sm text-ink/60">
                   {container.currentLocation.neighborhood} · {container.currentLocation.address}
@@ -94,8 +94,8 @@ export default async function PublicContainerPage({ params }: PublicContainerPag
             <h2 className="font-semibold text-ink">Como devolverlo</h2>
             <ol className="mt-3 grid gap-3 text-sm leading-6 text-ink/70">
               <li>1. Acercate a cualquiera de los puntos EcoLoop adheridos.</li>
-              <li>2. Entrega el envase en el mostrador.</li>
-              <li>3. El comercio escanea o ingresa el codigo y registra la devolucion.</li>
+              <li>2. Devolvelo en el mostrador.</li>
+              <li>3. El comercio lo escanea y lo deja listo para volver a circular.</li>
             </ol>
           </section>
         ) : null}
@@ -115,6 +115,16 @@ export default async function PublicContainerPage({ params }: PublicContainerPag
                       <h3 className="font-semibold text-ink">{location.name}</h3>
                       <p className="mt-1 text-sm font-medium text-moss">{location.neighborhood}</p>
                       <p className="mt-1 text-sm leading-6 text-ink/60">{location.address}</p>
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                          location.address,
+                        )}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-3 inline-flex text-sm font-semibold text-moss hover:text-leaf"
+                      >
+                        Abrir direccion en mapas
+                      </a>
                     </div>
                   </div>
                 </article>
@@ -204,7 +214,7 @@ function getStateMessage(status: ContainerStatus, locationName?: string) {
   }
 
   if (status === "IN_CIRCULATION") {
-    return "Cuando termines de usarlo, podes devolverlo en cualquiera de los puntos EcoLoop adheridos.";
+    return "Cuando termines de usarlo, devolvelo en cualquiera de los puntos EcoLoop.";
   }
 
   return "Si tenes este envase, acercate a un comercio EcoLoop para recibir orientacion.";

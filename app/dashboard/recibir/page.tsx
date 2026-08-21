@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, QrCode, RotateCcw, Search } from "lucide-react";
+import { ArrowLeft, CheckCircle2, QrCode, RotateCcw } from "lucide-react";
 import type { ContainerStatus } from "@prisma/client";
 import { returnContainerAction } from "@/app/dashboard/actions";
+import { ContainerCodeCapture } from "@/app/dashboard/container-code-capture";
+import { extractContainerCode } from "@/lib/container-code";
 import {
   getContainerOperationPreview,
   getLocationBySlug,
@@ -19,7 +21,8 @@ type ReturnPageProps = {
 export default async function ReturnPage({ searchParams }: ReturnPageProps) {
   const params = await searchParams;
   const locationSlug = params.location ?? "palermo";
-  const code = params.code?.trim() ?? "";
+  const submittedCode = params.code?.trim() ?? "";
+  const code = extractContainerCode(submittedCode) ?? submittedCode;
   const [location, container] = await Promise.all([
     getLocationBySlug(locationSlug),
     code ? getContainerOperationPreview(code) : Promise.resolve(null),
@@ -47,27 +50,13 @@ export default async function ReturnPage({ searchParams }: ReturnPageProps) {
               </p>
               <h1 className="mt-1 text-3xl font-semibold text-ink">Recibir devolucion</h1>
               <p className="mt-2 text-sm leading-6 text-ink/65">
-                Escanea el QR del envase o ingresa su codigo.
+                Escanea el QR del envase o ingresa su codigo. Luego revisa la previsualizacion
+                antes de confirmar.
               </p>
             </div>
           </div>
 
-          <form className="mt-6 grid gap-3 sm:grid-cols-[1fr_auto]">
-            <input type="hidden" name="location" value={location.slug} />
-            <label className="grid gap-2">
-              <span className="text-sm font-semibold text-ink">Codigo del envase</span>
-              <input
-                name="code"
-                defaultValue={code}
-                placeholder="ECO-001"
-                className="h-12 rounded-lg border border-ink/15 bg-white px-4 text-base font-semibold uppercase text-ink outline-none transition focus:border-leaf focus:ring-4 focus:ring-leaf/10"
-              />
-            </label>
-            <button className="inline-flex h-12 items-center justify-center gap-2 self-end rounded-lg bg-ink px-5 font-semibold text-white transition hover:bg-moss">
-              <Search className="h-4 w-4" />
-              Buscar
-            </button>
-          </form>
+          <ContainerCodeCapture locationSlug={location.slug} initialCode={code} />
 
           <Feedback error={params.error} success={params.success} />
 
@@ -144,9 +133,9 @@ function Info({ label, value, detail }: { label: string; value: string; detail?:
 
 function StatusBadge({ status }: { status: ContainerStatus }) {
   const labels: Record<ContainerStatus, string> = {
-    AVAILABLE: "DISPONIBLE",
-    IN_CIRCULATION: "EN CIRCULACION",
-    UNAVAILABLE: "NO DISPONIBLE",
+    AVAILABLE: "Disponible",
+    IN_CIRCULATION: "En circulacion",
+    UNAVAILABLE: "No disponible",
   };
 
   return (

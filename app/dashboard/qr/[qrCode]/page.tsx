@@ -56,6 +56,9 @@ export default async function ContainerQrPage({ params }: ContainerQrPageProps) 
               <p className="mt-4 text-base leading-7 text-white/70 print:hidden">
                 Este QR acompaña al envase durante toda su vida util y abre su pagina publica.
               </p>
+              <p className="hidden text-center text-base font-semibold leading-7 print:mt-4 print:block">
+                Escaneame para conocer el estado y donde devolverme.
+              </p>
             </div>
             <dl className="mt-8 grid gap-3 print:hidden">
               <Info label="Tipo" value={container.type} />
@@ -75,6 +78,9 @@ export default async function ContainerQrPage({ params }: ContainerQrPageProps) 
               dangerouslySetInnerHTML={{ __html: qrSvg }}
             />
             <p className="mt-5 text-sm font-semibold text-ink print:text-lg">{container.qrCode}</p>
+            <p className="hidden text-sm text-ink/70 print:mt-2 print:block">
+              Envase reutilizable
+            </p>
             <p className="mt-2 max-w-md break-all text-sm leading-6 text-ink/60 print:hidden">
               {publicUrl}
             </p>

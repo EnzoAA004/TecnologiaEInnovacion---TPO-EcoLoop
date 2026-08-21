@@ -11,6 +11,7 @@ import {
   PackageCheck,
   QrCode,
   RotateCcw,
+  Store,
 } from "lucide-react";
 import type { ContainerStatus, MovementType } from "@prisma/client";
 import { getDashboardData } from "@/lib/repositories/ecoloop";
@@ -67,6 +68,44 @@ export default async function Dashboard({ searchParams }: DashboardProps) {
 
       <section className="mx-auto grid max-w-7xl gap-5 px-5 py-6 sm:px-8 lg:grid-cols-[1fr_320px]">
         <div className="grid gap-5">
+          <section className="rounded-xl border border-leaf/20 bg-mint p-5 shadow-sm">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex items-start gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-leaf text-white">
+                  <Store className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold uppercase tracking-wide text-moss">
+                    Modo demo activo
+                  </p>
+                  <h2 className="mt-1 text-2xl font-semibold text-ink">
+                    Estas operando: {location.name}
+                  </h2>
+                  <p className="mt-1 text-sm leading-6 text-ink/65">
+                    Cambia de comercio desde los botones superiores para simular Palermo,
+                    Belgrano o Recoleta.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Link
+                  href={`/dashboard/entregar?location=${location.slug}`}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-leaf px-5 py-3 font-semibold text-white shadow-soft transition hover:bg-moss"
+                >
+                  <QrCode className="h-5 w-5" />
+                  Entregar envase
+                </Link>
+                <Link
+                  href={`/dashboard/recibir?location=${location.slug}`}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-ink/10 bg-white px-5 py-3 font-semibold text-ink transition hover:border-leaf/40"
+                >
+                  <RotateCcw className="h-5 w-5 text-leaf" />
+                  Recibir devolucion
+                </Link>
+              </div>
+            </div>
+          </section>
+
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
               icon={<PackageCheck className="h-5 w-5" />}
@@ -103,7 +142,7 @@ export default async function Dashboard({ searchParams }: DashboardProps) {
                 <h2 className="mt-1 text-2xl font-semibold text-ink">Accesos rapidos</h2>
               </div>
               <p className="text-sm text-ink/60">
-                Escaneo simulado por ingreso manual del codigo del QR.
+                Usa la camara o el ingreso manual como respaldo.
               </p>
             </div>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -160,7 +199,9 @@ export default async function Dashboard({ searchParams }: DashboardProps) {
                   >
                     <div className="font-semibold text-ink">{container.qrCode}</div>
                     <StatusBadge status={container.status} />
-                    <div className="text-sm text-ink/70">{container.reuseCount} ciclos</div>
+                    <div className="text-sm text-ink/70">
+                      {container.reuseCount} reutilizaciones
+                    </div>
                     <div className="text-sm text-ink/60">
                       {container.currentLocationName}
                       <span className="block text-xs text-ink/45">
@@ -205,13 +246,13 @@ export default async function Dashboard({ searchParams }: DashboardProps) {
             <div className="mt-4 grid gap-3">
               {data.recentMovements.map((movement) => (
                 <div key={movement.id} className="rounded-lg bg-[#f7faf6] p-3">
-                  <p className="font-semibold text-ink">
-                    {movement.containerQrCode} · {movementLabel(movement.type)} ·{" "}
-                    {movementLocationLabel(movement)}
+                  <p className="font-semibold text-ink">{movement.containerQrCode}</p>
+                  <p className="mt-1 text-sm font-medium text-ink/70">
+                    {movementSentence(movement)}
                   </p>
                   <p className="mt-1 flex items-center gap-1 text-sm text-ink/60">
                     <Clock3 className="h-3.5 w-3.5" />
-                    {formatDate(movement.createdAt)}
+                    {formatRelativeTime(movement.createdAt)}
                   </p>
                 </div>
               ))}
@@ -291,7 +332,26 @@ function MiniMetric({ label, value }: { label: string; value: number | string })
   );
 }
 
-function formatDate(value: string | Date) {
+function formatRelativeTime(value: string | Date) {
+  const elapsedMs = Date.now() - new Date(value).getTime();
+  const elapsedSeconds = Math.max(0, Math.floor(elapsedMs / 1000));
+
+  if (elapsedSeconds < 60) {
+    return "Hace unos segundos";
+  }
+
+  const elapsedMinutes = Math.floor(elapsedSeconds / 60);
+
+  if (elapsedMinutes < 60) {
+    return `Hace ${elapsedMinutes} min`;
+  }
+
+  const elapsedHours = Math.floor(elapsedMinutes / 60);
+
+  if (elapsedHours < 24) {
+    return `Hace ${elapsedHours} h`;
+  }
+
   return new Intl.DateTimeFormat("es-AR", {
     day: "2-digit",
     month: "2-digit",
@@ -302,36 +362,30 @@ function formatDate(value: string | Date) {
 
 function statusLabel(status: ContainerStatus) {
   const labels: Record<ContainerStatus, string> = {
-    AVAILABLE: "DISPONIBLE",
-    IN_CIRCULATION: "EN CIRCULACION",
-    UNAVAILABLE: "NO DISPONIBLE",
+    AVAILABLE: "Disponible",
+    IN_CIRCULATION: "En circulacion",
+    UNAVAILABLE: "No disponible",
   };
 
   return labels[status];
 }
 
-function movementLabel(type: MovementType) {
-  const labels: Record<MovementType, string> = {
-    REGISTERED: "Registro",
-    HANDED_OUT: "Entregado",
-    RETURNED: "Devuelto",
-    MARKED_UNAVAILABLE: "Marcado no disponible",
-  };
-
-  return labels[type];
-}
-
-function movementLocationLabel(movement: {
+function movementSentence(movement: {
   type: MovementType;
   fromLocationName: string | null;
   toLocationName: string | null;
 }) {
-  const locationName =
-    movement.type === "HANDED_OUT" ? movement.fromLocationName : movement.toLocationName;
+  if (movement.type === "HANDED_OUT") {
+    return `Entregado desde ${movement.fromLocationName ?? "un comercio EcoLoop"}`;
+  }
 
-  return simplifyLocationName(locationName ?? "Sin local");
-}
+  if (movement.type === "RETURNED") {
+    return `Devuelto en ${movement.toLocationName ?? "un comercio EcoLoop"}`;
+  }
 
-function simplifyLocationName(locationName: string) {
-  return locationName.replace("Eco Cafe ", "");
+  if (movement.type === "MARKED_UNAVAILABLE") {
+    return `Marcado no disponible desde ${movement.fromLocationName ?? "un comercio EcoLoop"}`;
+  }
+
+  return `Registrado en ${movement.toLocationName ?? "EcoLoop"}`;
 }

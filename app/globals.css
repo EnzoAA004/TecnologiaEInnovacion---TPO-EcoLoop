@@ -47,10 +47,12 @@ a {
   }
 
   .print-label {
+    margin-inline: auto;
+    max-width: 92mm;
     min-height: auto;
   }
 
   .qr-art svg {
-    width: 72mm;
+    width: 70mm;
   }
 }

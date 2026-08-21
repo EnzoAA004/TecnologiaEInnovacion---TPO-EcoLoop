@@ -40,7 +40,7 @@ La especificación funcional detallada está en [`docs/MVP_SPEC.md`](docs/MVP_SP
 
 ## Estado actual
 
-Etapa 4 implementada:
+Etapa 5 implementada:
 
 - proyecto Next.js con TypeScript y Tailwind CSS;
 - landing publica con explicacion del circuito, puntos de devolucion y acceso demo;
@@ -53,9 +53,13 @@ Etapa 4 implementada:
 - metricas por comercio y globales calculadas desde envases y movimientos persistidos;
 - actividad reciente por comercio en el dashboard;
 - QR grafico real por envase, codificando la URL publica estable;
-- vista publica mobile-first del consumidor en `/envase/[qrCode]`.
+- vista publica mobile-first del consumidor en `/envase/[qrCode]`;
+- lector QR real con camara en entrega y devolucion;
+- fallback manual permanente para operar sin camara;
+- etiqueta imprimible para demo fisica;
+- runbook de exposicion en [`docs/DEMO_RUNBOOK.md`](docs/DEMO_RUNBOOK.md).
 
-Las etapas siguientes agregaran lectura de QR con camara dentro del flujo del comercio y pulido final de demo.
+No avanzar automaticamente a nuevas etapas: esta version queda preparada para exposicion academica.
 
 ## Requisitos
 
@@ -105,7 +109,7 @@ Despues del reset demo:
 - los movimientos historicos vuelven al estado inicial;
 - `ECO-001` queda `AVAILABLE` en Eco Cafe Palermo con `reuseCount` 7.
 
-## Flujo demo Etapa 3
+## Flujo operativo base
 
 1. Abrir `http://localhost:3000/dashboard?location=palermo`.
 2. Entrar en **Entregar envase**.
@@ -151,6 +155,38 @@ La vista publica `/envase/[qrCode]` no requiere login y solo expone informacion 
 - `UNAVAILABLE`: muestra un estado neutral sin detalles tecnicos;
 - codigo inexistente: muestra una pantalla EcoLoop de envase no encontrado.
 
+## Scanner QR para comercio
+
+Las pantallas `/dashboard/entregar` y `/dashboard/recibir` permiten:
+
+- **Escanear QR** con la camara del dispositivo;
+- **Ingresar codigo manualmente** como fallback.
+
+La lectura QR usa `@zxing/browser`, una libreria TypeScript mantenida para decodificar QR desde
+`getUserMedia` en navegadores. El scanner acepta:
+
+- una URL EcoLoop como `https://dominio-demo/envase/ECO-001`;
+- el codigo directo `ECO-001`.
+
+Si el QR no corresponde al formato EcoLoop, muestra:
+
+```text
+Este QR no corresponde a un envase EcoLoop.
+```
+
+Si la camara falla, el navegador no soporta `getUserMedia`, no hay camara o el permiso es denegado,
+la app muestra:
+
+```text
+No pudimos acceder a la camara. Podes ingresar el codigo manualmente.
+```
+
+El escaneo no ejecuta entregas ni devoluciones automaticamente. El flujo siempre es:
+
+```text
+ESCANEO -> PREVISUALIZACION -> CONFIRMACION -> MUTACION
+```
+
 ## Probar con celular en red local
 
 Para escanear el QR con la camara normal de un celular conectado a la misma red:
@@ -169,23 +205,52 @@ npm run dev -- --hostname 0.0.0.0 --port 3000
 
 3. Abrir `/dashboard/qr/ECO-001`, mostrar o imprimir el QR, y escanearlo desde el celular.
 
+Algunos navegadores exigen HTTPS para acceder a la camara. Si eso ocurre, el ingreso manual sigue
+funcionando y puede usarse una URL HTTPS temporal.
+
 Cuando se despliegue en Vercel u otro hosting, `NEXT_PUBLIC_APP_URL` puede apuntar al dominio publico sin cambiar la logica.
 
-## Flujo demo Etapa 4
+## URL HTTPS temporal para demo
+
+Sin migrar SQLite ni desplegar base de datos, se puede usar un tunel HTTPS hacia
+`http://localhost:3000`. El celular accede por HTTPS, la notebook atiende localmente y SQLite sigue
+viviendo en la maquina de la demo.
+
+Configurar:
+
+```bash
+NEXT_PUBLIC_APP_URL="https://url-temporal-del-tunel"
+```
+
+No se incorpora ningun proveedor de tunel como dependencia obligatoria.
+
+## Advertencia sobre URL del QR
+
+El QR impreso contiene la URL publica configurada al momento de generarlo. Si cambia
+`NEXT_PUBLIC_APP_URL`, los QR previamente impresos con la URL anterior ya no apuntaran al entorno
+nuevo.
+
+Para la demo final:
+
+1. definir URL;
+2. configurar `NEXT_PUBLIC_APP_URL`;
+3. ejecutar la app;
+4. generar e imprimir el QR;
+5. no cambiar la URL durante la demostracion.
+
+## Flujo demo Etapa 5
 
 1. Ejecutar `npm run db:reset-demo`.
 2. Abrir `http://localhost:3000/dashboard/qr/ECO-001`.
 3. Mostrar o imprimir el QR.
 4. Abrir `http://localhost:3000/envase/ECO-001`: debe mostrar `Envase disponible` en Eco Cafe Palermo con 7 reutilizaciones.
-5. Desde Palermo, entregar `ECO-001`.
+5. Desde Palermo, abrir **Entregar envase** y escanear `ECO-001` o ingresarlo manualmente.
 6. Refrescar `/envase/ECO-001`: debe mostrar `Este envase esta en circulacion` y los tres puntos de devolucion.
-7. Desde Belgrano, recibir `ECO-001`.
+7. Desde Belgrano, abrir **Recibir devolucion** y escanear el mismo QR o ingresar `ECO-001`.
 8. Refrescar `/envase/ECO-001`: debe mostrar `Envase disponible` en Eco Cafe Belgrano con 8 reutilizaciones.
 
 Limitaciones actuales:
 
-- no hay lector QR dentro de la app del comercio;
-- no se usa camara desde el navegador;
 - no hay mapa ni geolocalizacion;
 - no hay cuentas de consumidores;
 - no hay pagos, beneficios, emails ni notificaciones.
@@ -193,8 +258,10 @@ Limitaciones actuales:
 ## Verificacion
 
 ```bash
+npm run test
 npm run lint
 npm run build
+npm audit
 ```
 
 ## Variables de entorno
