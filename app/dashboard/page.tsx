@@ -145,17 +145,18 @@ export default async function Dashboard({ searchParams }: DashboardProps) {
               </span>
             </div>
             <div className="mt-5 overflow-hidden rounded-lg border border-ink/10">
-              <div className="hidden grid-cols-[1fr_1fr_1fr_1fr] bg-ink px-4 py-3 text-sm font-semibold text-white md:grid">
+              <div className="hidden grid-cols-[1fr_1fr_1fr_1fr_auto] bg-ink px-4 py-3 text-sm font-semibold text-white md:grid">
                 <span>Codigo</span>
                 <span>Estado</span>
                 <span>Reusos</span>
                 <span>Ubicacion actual</span>
+                <span>QR</span>
               </div>
               <div className="divide-y divide-ink/10">
                 {data.containers.map((container) => (
                   <div
                     key={container.id}
-                    className="grid gap-3 px-4 py-4 md:grid-cols-[1fr_1fr_1fr_1fr] md:items-center"
+                    className="grid gap-3 px-4 py-4 md:grid-cols-[1fr_1fr_1fr_1fr_auto] md:items-center"
                   >
                     <div className="font-semibold text-ink">{container.qrCode}</div>
                     <StatusBadge status={container.status} />
@@ -166,6 +167,13 @@ export default async function Dashboard({ searchParams }: DashboardProps) {
                         {container.currentLocationNeighborhood}
                       </span>
                     </div>
+                    <Link
+                      href={`/dashboard/qr/${container.qrCode}`}
+                      className="inline-flex w-fit items-center gap-2 rounded-lg border border-ink/10 bg-white px-3 py-2 text-sm font-semibold text-moss transition hover:border-leaf/40 hover:bg-mint"
+                    >
+                      <QrCode className="h-4 w-4" />
+                      Ver QR
+                    </Link>
                   </div>
                 ))}
               </div>

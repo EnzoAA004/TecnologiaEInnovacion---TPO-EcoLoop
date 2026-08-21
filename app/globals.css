@@ -26,3 +26,31 @@ a {
   color: inherit;
   text-decoration: none;
 }
+
+.qr-art svg {
+  display: block;
+  height: auto;
+  max-width: 100%;
+}
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  body {
+    background: #ffffff;
+  }
+
+  .screen-only {
+    display: none !important;
+  }
+
+  .print-label {
+    min-height: auto;
+  }
+
+  .qr-art svg {
+    width: 72mm;
+  }
+}

@@ -25,7 +25,7 @@ async function runOperation(kind: OperationKind, formData: FormData) {
   try {
     if (kind === "entregar") {
       const result = await handOutContainer({ qrCode: code, locationSlug: location });
-      revalidateDashboards();
+      revalidateContainerViews(result.qrCode);
       redirect(
         `/dashboard/entregar?location=${location}&success=${encodeURIComponent(
           `Envase ${result.qrCode} entregado correctamente.`,
@@ -34,7 +34,7 @@ async function runOperation(kind: OperationKind, formData: FormData) {
     }
 
     const result = await returnContainer({ qrCode: code, locationSlug: location });
-    revalidateDashboards();
+    revalidateContainerViews(result.qrCode);
     redirect(
       `/dashboard/recibir?location=${location}&success=${encodeURIComponent(
         `Envase ${result.qrCode} recibido correctamente.`,
@@ -58,11 +58,13 @@ async function runOperation(kind: OperationKind, formData: FormData) {
   }
 }
 
-function revalidateDashboards() {
+function revalidateContainerViews(qrCode: string) {
   revalidatePath("/");
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/entregar");
   revalidatePath("/dashboard/recibir");
+  revalidatePath(`/dashboard/qr/${qrCode}`);
+  revalidatePath(`/envase/${qrCode}`);
 }
 
 function isRedirectError(error: unknown) {

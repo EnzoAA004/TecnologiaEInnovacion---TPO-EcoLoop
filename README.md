@@ -40,7 +40,7 @@ La especificación funcional detallada está en [`docs/MVP_SPEC.md`](docs/MVP_SP
 
 ## Estado actual
 
-Etapa 3 implementada:
+Etapa 4 implementada:
 
 - proyecto Next.js con TypeScript y Tailwind CSS;
 - landing publica con explicacion del circuito, puntos de devolucion y acceso demo;
@@ -51,9 +51,11 @@ Etapa 3 implementada:
 - recepcion real de devoluciones en cualquier comercio adherido;
 - movimientos `HANDED_OUT` y `RETURNED` registrados atomicamente junto con el cambio de estado;
 - metricas por comercio y globales calculadas desde envases y movimientos persistidos;
-- actividad reciente por comercio en el dashboard.
+- actividad reciente por comercio en el dashboard;
+- QR grafico real por envase, codificando la URL publica estable;
+- vista publica mobile-first del consumidor en `/envase/[qrCode]`.
 
-Las etapas siguientes agregaran vista publica completa del consumidor, QR grafico y lectura por camara.
+Las etapas siguientes agregaran lectura de QR con camara dentro del flujo del comercio y pulido final de demo.
 
 ## Requisitos
 
@@ -82,6 +84,7 @@ La app usa SQLite mediante Prisma. La URL local esta documentada en `.env.exampl
 
 ```bash
 DATABASE_URL="file:./dev.db"
+NEXT_PUBLIC_APP_URL="http://localhost:3000"
 ```
 
 Comandos utiles:
@@ -116,6 +119,77 @@ Despues del reset demo:
 
 Las pantallas muestran mensajes claros para codigo inexistente, entrega duplicada, devolucion duplicada, envase no disponible y envase disponible en otro comercio.
 
+## QR real y vista publica
+
+Cada envase tiene una URL publica estable:
+
+```bash
+${NEXT_PUBLIC_APP_URL}/envase/ECO-001
+```
+
+En desarrollo:
+
+- `http://localhost:3000/envase/ECO-001`
+- `http://localhost:3000/dashboard/qr/ECO-001`
+
+La pantalla `/dashboard/qr/[qrCode]` muestra:
+
+- codigo del envase;
+- tipo;
+- estado;
+- reutilizaciones registradas;
+- QR grande;
+- URL codificada;
+- boton **Imprimir**.
+
+El QR codifica la URL completa del envase, no solo el codigo. Para imprimir una etiqueta demo, abrir `http://localhost:3000/dashboard/qr/ECO-001` y usar **Imprimir**. La hoja impresa oculta navegacion y deja visible EcoLoop, el QR y `ECO-001`.
+
+La vista publica `/envase/[qrCode]` no requiere login y solo expone informacion de lectura:
+
+- `AVAILABLE`: muestra **Envase disponible** y el comercio actual;
+- `IN_CIRCULATION`: muestra **Este envase esta en circulacion**, instrucciones y puntos de devolucion;
+- `UNAVAILABLE`: muestra un estado neutral sin detalles tecnicos;
+- codigo inexistente: muestra una pantalla EcoLoop de envase no encontrado.
+
+## Probar con celular en red local
+
+Para escanear el QR con la camara normal de un celular conectado a la misma red:
+
+1. Configurar la URL publica con la IP local de la computadora:
+
+```bash
+NEXT_PUBLIC_APP_URL="http://192.168.x.x:3000"
+```
+
+2. Ejecutar Next.js accesible desde la red local, por ejemplo:
+
+```bash
+npm run dev -- --hostname 0.0.0.0 --port 3000
+```
+
+3. Abrir `/dashboard/qr/ECO-001`, mostrar o imprimir el QR, y escanearlo desde el celular.
+
+Cuando se despliegue en Vercel u otro hosting, `NEXT_PUBLIC_APP_URL` puede apuntar al dominio publico sin cambiar la logica.
+
+## Flujo demo Etapa 4
+
+1. Ejecutar `npm run db:reset-demo`.
+2. Abrir `http://localhost:3000/dashboard/qr/ECO-001`.
+3. Mostrar o imprimir el QR.
+4. Abrir `http://localhost:3000/envase/ECO-001`: debe mostrar `Envase disponible` en Eco Cafe Palermo con 7 reutilizaciones.
+5. Desde Palermo, entregar `ECO-001`.
+6. Refrescar `/envase/ECO-001`: debe mostrar `Este envase esta en circulacion` y los tres puntos de devolucion.
+7. Desde Belgrano, recibir `ECO-001`.
+8. Refrescar `/envase/ECO-001`: debe mostrar `Envase disponible` en Eco Cafe Belgrano con 8 reutilizaciones.
+
+Limitaciones actuales:
+
+- no hay lector QR dentro de la app del comercio;
+- no se usa camara desde el navegador;
+- no hay mapa ni geolocalizacion;
+- no hay cuentas de consumidores;
+- no hay pagos, beneficios, emails ni notificaciones.
+
 ## Verificacion
 
 ```bash
@@ -129,4 +203,5 @@ Crear `.env` a partir de `.env.example`:
 
 ```bash
 DATABASE_URL="file:./dev.db"
+NEXT_PUBLIC_APP_URL="http://localhost:3000"
 ```

@@ -77,6 +77,35 @@ export type ContainerOperationResult = {
   movementId: string;
 };
 
+export type PublicContainerData = {
+  container: {
+    qrCode: string;
+    type: string;
+    status: ContainerStatus;
+    reuseCount: number;
+    currentLocation: {
+      name: string;
+      address: string;
+      neighborhood: string;
+    } | null;
+  } | null;
+  returnLocations: Array<{
+    id: string;
+    name: string;
+    address: string;
+    neighborhood: string;
+  }>;
+};
+
+export type ContainerQrData = {
+  qrCode: string;
+  type: string;
+  status: ContainerStatus;
+  reuseCount: number;
+  currentLocationName: string | null;
+  currentLocationNeighborhood: string | null;
+};
+
 export class EcoLoopDomainError extends Error {
   constructor(
     public readonly code:
@@ -250,6 +279,85 @@ export const getContainerOperationPreview = cache(
     };
   },
 );
+
+export const getPublicContainerData = cache(
+  async (qrCode: string): Promise<PublicContainerData> => {
+    const normalizedQrCode = normalizeQrCode(qrCode);
+
+    const [container, returnLocations] = await Promise.all([
+      normalizedQrCode
+        ? prisma.container.findUnique({
+            where: { qrCode: normalizedQrCode },
+            select: {
+              qrCode: true,
+              type: true,
+              status: true,
+              reuseCount: true,
+              currentLocation: {
+                select: {
+                  name: true,
+                  address: true,
+                  neighborhood: true,
+                },
+              },
+            },
+          })
+        : Promise.resolve(null),
+      prisma.location.findMany({
+        where: { active: true },
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          name: true,
+          address: true,
+          neighborhood: true,
+        },
+      }),
+    ]);
+
+    return {
+      container,
+      returnLocations,
+    };
+  },
+);
+
+export const getContainerQrData = cache(async (qrCode: string): Promise<ContainerQrData | null> => {
+  const normalizedQrCode = normalizeQrCode(qrCode);
+
+  if (!normalizedQrCode) {
+    return null;
+  }
+
+  const container = await prisma.container.findUnique({
+    where: { qrCode: normalizedQrCode },
+    select: {
+      qrCode: true,
+      type: true,
+      status: true,
+      reuseCount: true,
+      currentLocation: {
+        select: {
+          name: true,
+          neighborhood: true,
+        },
+      },
+    },
+  });
+
+  if (!container) {
+    return null;
+  }
+
+  return {
+    qrCode: container.qrCode,
+    type: container.type,
+    status: container.status,
+    reuseCount: container.reuseCount,
+    currentLocationName: container.currentLocation?.name ?? null,
+    currentLocationNeighborhood: container.currentLocation?.neighborhood ?? null,
+  };
+});
 
 export async function getLocationBySlug(locationSlug: string): Promise<LocationSummary> {
   const location = await prisma.location.findUnique({
