@@ -53,34 +53,37 @@ const demoContainers: Array<{
   container("ECO-010", "palermo", "AVAILABLE", 10, "2026-08-10T09:45:00-03:00", "2026-08-19T15:20:00-03:00"),
 ];
 
+// Reconstruct every completed cycle so counters and history agree.
+const demoNow = new Date();
+const day = 86_400_000;
 const movementDefinitions: Array<{
   containerQrCode: string;
   type: MovementType;
   fromLocationSlug?: string;
   toLocationSlug?: string;
   createdAt: Date;
-}> = [
-  movement("ECO-001", "REGISTERED", undefined, "palermo", "2026-08-10T09:00:00-03:00"),
-  movement("ECO-001", "HANDED_OUT", "palermo", undefined, "2026-08-18T12:10:00-03:00"),
-  movement("ECO-001", "RETURNED", undefined, "palermo", "2026-08-19T11:20:00-03:00"),
-  movement("ECO-002", "REGISTERED", undefined, "palermo", "2026-08-10T09:05:00-03:00"),
-  movement("ECO-003", "REGISTERED", undefined, "palermo", "2026-08-10T09:10:00-03:00"),
-  movement("ECO-003", "HANDED_OUT", "palermo", undefined, "2026-08-19T09:10:00-03:00"),
-  movement("ECO-004", "REGISTERED", undefined, "belgrano", "2026-08-10T09:15:00-03:00"),
-  movement("ECO-004", "RETURNED", undefined, "belgrano", "2026-08-18T17:00:00-03:00"),
-  movement("ECO-005", "REGISTERED", undefined, "belgrano", "2026-08-10T09:20:00-03:00"),
-  movement("ECO-005", "HANDED_OUT", "belgrano", undefined, "2026-08-19T12:05:00-03:00"),
-  movement("ECO-006", "REGISTERED", undefined, "belgrano", "2026-08-10T09:25:00-03:00"),
-  movement("ECO-006", "RETURNED", undefined, "belgrano", "2026-08-19T08:40:00-03:00"),
-  movement("ECO-007", "REGISTERED", undefined, "recoleta", "2026-08-10T09:30:00-03:00"),
-  movement("ECO-008", "REGISTERED", undefined, "recoleta", "2026-08-10T09:35:00-03:00"),
-  movement("ECO-008", "HANDED_OUT", "recoleta", undefined, "2026-08-19T13:00:00-03:00"),
-  movement("ECO-009", "REGISTERED", undefined, "recoleta", "2026-08-10T09:40:00-03:00"),
-  movement("ECO-009", "MARKED_UNAVAILABLE", "recoleta", undefined, "2026-08-17T18:45:00-03:00"),
-  movement("ECO-010", "REGISTERED", undefined, "palermo", "2026-08-10T09:45:00-03:00"),
-  movement("ECO-010", "HANDED_OUT", "palermo", undefined, "2026-08-18T16:00:00-03:00"),
-  movement("ECO-010", "RETURNED", undefined, "palermo", "2026-08-19T15:20:00-03:00"),
-];
+}> = [];
+for (const [index, item] of demoContainers.entries()) {
+  const home = item.currentLocationSlug!;
+  const previous = demoLocations[(demoLocations.findIndex((location) => location.slug === home) + 1) % demoLocations.length].slug;
+  const at = (daysAgo: number) => new Date(demoNow.getTime() - daysAgo * day - index * 60_000);
+  item.createdAt = at(60);
+  movementDefinitions.push({ containerQrCode: item.qrCode, type: "REGISTERED", toLocationSlug: previous, createdAt: item.createdAt });
+  for (let cycle = 0; cycle < item.reuseCount; cycle++) {
+    const daysAgo = 50 - cycle * 3;
+    movementDefinitions.push({ containerQrCode: item.qrCode, type: "HANDED_OUT", fromLocationSlug: cycle === 0 ? previous : home, createdAt: at(daysAgo) });
+    movementDefinitions.push({ containerQrCode: item.qrCode, type: "RETURNED", toLocationSlug: home, createdAt: at(daysAgo - 1) });
+    item.updatedAt = at(daysAgo - 1);
+  }
+  if (item.status === "IN_CIRCULATION") {
+    item.updatedAt = at(index === 2 ? 9 : 2);
+    movementDefinitions.push({ containerQrCode: item.qrCode, type: "HANDED_OUT", fromLocationSlug: home, createdAt: item.updatedAt });
+    item.currentLocationSlug = undefined;
+  } else if (item.status === "UNAVAILABLE") {
+    item.updatedAt = at(1);
+    movementDefinitions.push({ containerQrCode: item.qrCode, type: "MARKED_UNAVAILABLE", fromLocationSlug: home, createdAt: item.updatedAt });
+  }
+}
 
 async function main() {
   assertDemoDatabase();
@@ -158,7 +161,7 @@ async function main() {
 function assertDemoDatabase() {
   const databaseUrl = process.env.DATABASE_URL ?? "";
 
-  if (!databaseUrl.includes("dev.db")) {
+  if (!/^file:(?:\.\/)?dev\.db$/.test(databaseUrl)) {
     throw new Error(
       "Demo reset aborted: DATABASE_URL must point to the local development SQLite dev.db.",
     );
@@ -181,22 +184,6 @@ function container(
     reuseCount,
     createdAt: new Date(createdAt),
     updatedAt: new Date(updatedAt),
-  };
-}
-
-function movement(
-  containerQrCode: string,
-  type: MovementType,
-  fromLocationSlug: string | undefined,
-  toLocationSlug: string | undefined,
-  createdAt: string,
-) {
-  return {
-    containerQrCode,
-    type,
-    fromLocationSlug,
-    toLocationSlug,
-    createdAt: new Date(createdAt),
   };
 }
 

@@ -1,5 +1,9 @@
 # EcoLoop — Especificación funcional del MVP
 
+> Prioridad de interfaz actualizada: la operación cotidiana se concentra en entregar y recibir. Métricas ampliadas, inventario e historial se consultan como información secundaria. La presentación principal sigue el recorrido entregar → devolver en otro comercio → volver a usar. Esta decisión simplifica la interfaz respecto del detalle original que sigue a continuación.
+
+> Ajuste posterior solicitado: la única vista operativa es la del comercio. El cliente recibe o devuelve el vaso y no usa una aplicación. El inventario es visible a la derecha con filtros por estado y fecha del último movimiento; la actividad reciente está debajo de las acciones. El QR codifica el ID y lo escanea el personal. Las referencias a una vista pública del consumidor en la especificación original quedan fuera del alcance actual.
+
 ## 1. Propósito
 
 Construir un prototipo web funcional que simule EcoLoop operando en una red pequeña de cafeterías. El objetivo académico no es desarrollar una plataforma productiva completa, sino demostrar de punta a punta el flujo de identificación, entrega, circulación, devolución y reutilización de envases mediante QR.

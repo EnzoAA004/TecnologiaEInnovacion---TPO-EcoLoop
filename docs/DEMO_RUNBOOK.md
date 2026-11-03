@@ -1,133 +1,55 @@
-# EcoLoop — Runbook de demo academica
+# EcoLoop — Demo en tres pasos
 
-Este runbook prepara una demo local con notebook, un QR fisico y un celular real.
+## Qué decir
 
-## Preparacion
+“EcoLoop permite entregar un envase en una cafetería y devolverlo en otra. Con un QR, cada comercio sabe qué envases tiene y cuáles están prestados.”
 
-1. Instalar dependencias:
+## Preparación
 
-```bash
-npm install
-```
+1. Crear `.env` a partir de `.env.example` si todavía no existe.
+2. Ejecutar `npm run db:generate` y `npm run db:reset-demo`.
+3. Iniciar con `npm run dev -- --webpack`.
+4. Abrir `http://localhost:3000/dashboard?location=palermo`.
 
-2. Crear `.env` desde `.env.example`:
+El reinicio reemplaza los datos de demostración. ECO-001 empieza disponible en Palermo con 7 reutilizaciones.
 
-```bash
-DATABASE_URL="file:./dev.db"
-NEXT_PUBLIC_APP_URL="http://localhost:3000"
-```
+## Mostrar el circuito
 
-3. Resetear datos demo:
+### 1. Entregar
 
-```bash
-npm run db:reset-demo
-```
+En Palermo: **Entregar envase → escribir ECO-001 → Continuar → Confirmar entrega**.
 
-4. Iniciar Next.js:
+El envase queda prestado. Volver al comercio.
 
-```bash
-npm run dev
-```
+### 2. Devolver en otro local
 
-5. Abrir dashboard Palermo:
+Abrir **Cambiar comercio** y elegir **Eco Cafe Belgrano**.
 
-```text
-http://localhost:3000/dashboard?location=palermo
-```
+Elegir **Recibir devolución → escribir ECO-001 → Continuar → Confirmar devolución**.
 
-Despues del reset, `ECO-001` queda `AVAILABLE` en Eco Cafe Palermo con 7 reutilizaciones.
+### 3. Volver a usar
 
-## Demo principal
+Volver al comercio. ECO-001 aparece disponible en la tabla de la derecha. Probar el filtro **Disponibles**. Debajo de las acciones se ve la recepción con su fecha y hora.
 
-1. Abrir `http://localhost:3000/dashboard/qr/ECO-001`.
-2. Imprimir o mostrar el QR de `ECO-001`.
-3. En Palermo, abrir **Entregar envase**.
-4. Presionar **Escanear QR** o ingresar `ECO-001` manualmente.
-5. Revisar la previsualizacion del envase.
-6. Confirmar entrega.
-7. Escanear el QR fisico con la camara normal del celular.
-8. Mostrar que `/envase/ECO-001` dice **Este envase esta en circulacion** y lista los puntos de devolucion.
-9. Cambiar al dashboard Belgrano.
-10. Abrir **Recibir devolucion**.
-11. Escanear el mismo QR o ingresar `ECO-001` manualmente.
-12. Confirmar devolucion.
-13. Actualizar el celular.
-14. Mostrar **Envase disponible**, **Eco Cafe Belgrano** y **8 reutilizaciones registradas**.
+Si hace falta demostrar la trazabilidad, tocar su código: aparece la entrega desde Palermo, la devolución en Belgrano y el contador en 8 reutilizaciones.
 
-## Reset
+## Dos comercios en vivo
 
-Para repetir la demo desde cero:
+Desde `/demo` se puede abrir Belgrano en una segunda pestaña. El sistema actualiza el panel al volver a enfocar la pestaña. Ambas pantallas corresponden al personal de comercios; no hay una pantalla para el cliente.
 
-```bash
-npm run db:reset-demo
-```
+## QR del envase (opcional)
 
-## Celular en la misma red local
+Tocar el código en la tabla y elegir **Mostrar QR**. Esa etiqueta se puede imprimir y el personal la escanea al entregar o recibir el vaso. El cliente no tiene que operar el sistema.
 
-1. Buscar la IP local de la notebook.
-2. Configurar `.env` con esa IP:
+El QR nuevo contiene directamente `ECO-001`. No requiere cambiar o imprimir etiquetas al cambiar el dominio. El lector sigue aceptando los QR anteriores con URL.
 
-```bash
-NEXT_PUBLIC_APP_URL="http://IP_LOCAL:3000"
-```
+Para operar el comercio desde otro dispositivo, abrir la dirección de la computadora accesible desde la misma red. `localhost` solo funciona en la computadora de la demo.
 
-3. Iniciar Next.js escuchando en la red:
+- Misma red: configurar `NEXT_PUBLIC_APP_URL="http://IP_LOCAL:3000"` e iniciar con `npm run dev -- --webpack --hostname 0.0.0.0`.
+- Cámara dentro del navegador: puede requerir HTTPS. El ingreso por código siempre está disponible.
 
-```bash
-npm run dev -- --hostname 0.0.0.0 --port 3000
-```
+## Alcance para explicar si preguntan
 
-4. Generar o imprimir el QR despues de configurar esa URL.
+Son 3 comercios ficticios y 10 envases. La demo prueba el registro de entregas y devoluciones entre comercios. El lavado es una responsabilidad física del comercio antes de cada nuevo uso; el prototipo no lo verifica. La adopción comercial se evaluaría en un piloto real.
 
-Algunos navegadores pueden exigir HTTPS para usar la camara desde el navegador. Si la camara falla,
-la pantalla de comercio mantiene ingreso manual.
-
-## URL HTTPS temporal
-
-Para una demo con celular y camara mas confiable, puede usarse un tunel HTTPS hacia
-`http://localhost:3000`. No es dependencia obligatoria del proyecto.
-
-Configurar:
-
-```bash
-NEXT_PUBLIC_APP_URL="https://url-temporal-del-tunel"
-```
-
-Luego iniciar la app, abrir `/dashboard/qr/ECO-001` y generar la etiqueta con esa URL.
-
-## Advertencia sobre QR impresos
-
-El QR impreso contiene la URL publica configurada. Si cambia `NEXT_PUBLIC_APP_URL`, los QR impresos
-con la URL anterior ya no apuntan al entorno nuevo.
-
-Para la demo final:
-
-1. Definir la URL final.
-2. Configurar `NEXT_PUBLIC_APP_URL`.
-3. Iniciar la app.
-4. Generar e imprimir el QR.
-5. No cambiar la URL durante la demostracion.
-
-## Impresion
-
-Abrir:
-
-```text
-http://localhost:3000/dashboard/qr/ECO-001
-```
-
-Usar **Imprimir**. En papel queda visible solo:
-
-- EcoLoop;
-- QR grande;
-- `ECO-001`;
-- "Escaneame para conocer el estado y donde devolverme";
-- "Envase reutilizable".
-
-## Limitaciones conocidas
-
-- No hay autenticacion real; es un MVP academico.
-- SQLite local sigue siendo la fuente de datos.
-- No hay cuentas de consumidores.
-- No hay pagos, beneficios, emails, notificaciones, mapas embebidos ni Google Maps API.
-- La camara depende de permisos del navegador y, en algunos casos, de contexto HTTPS.
+La guía visual está en `/demo`. El resumen de la red es material de apoyo en `/admin`.

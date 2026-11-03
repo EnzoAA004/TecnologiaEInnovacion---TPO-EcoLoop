@@ -2,203 +2,99 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Camera, Keyboard, QrCode, Search, X } from "lucide-react";
+import { Camera, X } from "lucide-react";
 import type { IScannerControls } from "@zxing/browser";
 import { extractContainerCode } from "@/lib/container-code";
 
-type CaptureMode = "scan" | "manual";
-
-type ContainerCodeCaptureProps = {
-  locationSlug: string;
-  initialCode: string;
-};
-
-const CAMERA_FALLBACK_MESSAGE =
-  "No pudimos acceder a la camara. Podes ingresar el codigo manualmente.";
-
-export function ContainerCodeCapture({ locationSlug, initialCode }: ContainerCodeCaptureProps) {
+export function ContainerCodeCapture({ locationSlug, initialCode }: { locationSlug: string; initialCode: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const controlsRef = useRef<IScannerControls | null>(null);
-  const [mode, setMode] = useState<CaptureMode>("manual");
-  const [scannerStatus, setScannerStatus] = useState("Camara apagada.");
-  const [scannerError, setScannerError] = useState<string | null>(null);
-  const [isStarting, setIsStarting] = useState(false);
-
-  const navigateToPreview = useCallback(
-    (code: string) => {
-      const params = new URLSearchParams();
-      params.set("location", locationSlug);
-      params.set("code", code);
-      router.push(`${pathname}?${params.toString()}`);
-    },
-    [locationSlug, pathname, router],
-  );
+  const attemptRef = useRef(0);
+  const [scanning, setScanning] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState("Apuntá al QR del envase.");
 
   const stopScanner = useCallback(() => {
+    attemptRef.current += 1;
     controlsRef.current?.stop();
     controlsRef.current = null;
-    setIsStarting(false);
-    setScannerStatus("Camara apagada.");
+    setScanning(false);
+    setStarting(false);
   }, []);
 
-  const startScanner = useCallback(async () => {
-    setMode("scan");
-    setScannerError(null);
-
-    if (!("mediaDevices" in navigator) || !navigator.mediaDevices?.getUserMedia) {
-      setScannerError(CAMERA_FALLBACK_MESSAGE);
-      setScannerStatus("Este navegador no permite usar la camara desde esta pagina.");
-      return;
-    }
-
-    if (!videoRef.current) {
-      setScannerError(CAMERA_FALLBACK_MESSAGE);
-      return;
-    }
-
+  async function startScanner() {
+    controlsRef.current?.stop();
+    controlsRef.current = null;
+    const attempt = ++attemptRef.current;
+    setError(null);
+    setScanning(true);
+    setStarting(true);
+    setStatus("Iniciando cámara…");
     try {
-      setIsStarting(true);
-      setScannerStatus("Solicitando permiso de camara...");
+      if (!navigator.mediaDevices?.getUserMedia || !videoRef.current) throw new Error("Camera unavailable");
       const { BrowserQRCodeReader } = await import("@zxing/browser");
-      const codeReader = new BrowserQRCodeReader(undefined, {
-        delayBetweenScanAttempts: 280,
-      });
-
-      const controls = await codeReader.decodeFromConstraints(
-        {
-          video: {
-            facingMode: { ideal: "environment" },
-          },
-        },
+      if (attempt !== attemptRef.current) return;
+      const reader = new BrowserQRCodeReader(undefined, { delayBetweenScanAttempts: 280 });
+      const controls = await reader.decodeFromConstraints(
+        { video: { facingMode: { ideal: "environment" } } },
         videoRef.current,
-        (result) => {
-          if (!result) {
-            return;
-          }
-
+        (result, _error, scannerControls) => {
+          if (!result || attempt !== attemptRef.current) return;
           const code = extractContainerCode(result.getText());
-
           if (!code) {
-            setScannerError("Este QR no corresponde a un envase EcoLoop.");
-            setScannerStatus("Segui apuntando al QR del envase.");
+            setError("Ese QR no es de EcoLoop. Probá con el del envase.");
             return;
           }
-
-          controlsRef.current?.stop();
-          controlsRef.current = null;
-          setScannerStatus(`QR detectado: ${code}.`);
-          setScannerError(null);
-          navigateToPreview(code);
+          scannerControls.stop();
+          stopScanner();
+          const params = new URLSearchParams({ location: locationSlug, code });
+          router.push(`${pathname}?${params.toString()}`);
         },
       );
-
+      if (attempt !== attemptRef.current) {
+        controls.stop();
+        return;
+      }
       controlsRef.current = controls;
-      setScannerStatus("Apunta la camara al QR del envase.");
+      setStatus("Apuntá al QR del envase.");
     } catch {
-      setScannerError(CAMERA_FALLBACK_MESSAGE);
-      setScannerStatus("Camara no disponible.");
+      if (attempt !== attemptRef.current) return;
+      setError("No pudimos abrir la cámara. Escribí el código que está en el envase.");
+      setScanning(false);
     } finally {
-      setIsStarting(false);
+      if (attempt === attemptRef.current) setStarting(false);
     }
-  }, [navigateToPreview]);
+  }
 
-  useEffect(() => {
-    return () => {
-      controlsRef.current?.stop();
-    };
+  useEffect(() => () => {
+    attemptRef.current += 1;
+    controlsRef.current?.stop();
   }, []);
 
   return (
-    <section className="mt-6 rounded-lg border border-ink/10 bg-[#f7faf6] p-4">
-      <div className="grid gap-2 sm:grid-cols-2">
-        <button
-          type="button"
-          onClick={startScanner}
-          className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 font-semibold transition focus:outline-none focus:ring-4 focus:ring-leaf/15 ${
-            mode === "scan" ? "bg-leaf text-white shadow-soft" : "border border-ink/10 bg-white text-ink"
-          }`}
-        >
-          <Camera className="h-5 w-5" />
-          Escanear QR
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            stopScanner();
-            setMode("manual");
-            setScannerError(null);
-          }}
-          className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 font-semibold transition focus:outline-none focus:ring-4 focus:ring-leaf/15 ${
-            mode === "manual"
-              ? "bg-ink text-white"
-              : "border border-ink/10 bg-white text-ink"
-          }`}
-        >
-          <Keyboard className="h-5 w-5" />
-          Ingresar codigo manualmente
-        </button>
-      </div>
-
-      {mode === "scan" ? (
-        <div className="mt-4 grid gap-3">
-          <div className="overflow-hidden rounded-lg border border-ink/10 bg-ink">
-            <video
-              ref={videoRef}
-              className="aspect-[4/3] w-full bg-ink object-cover"
-              muted
-              playsInline
-              aria-label="Vista previa de la camara para escanear el QR del envase"
-            />
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm font-medium text-ink/70" aria-live="polite">
-              {isStarting ? "Iniciando camara..." : scannerStatus}
-            </p>
-            <button
-              type="button"
-              onClick={stopScanner}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-ink/10 bg-white px-4 py-2 text-sm font-semibold text-ink transition hover:border-leaf/40 focus:outline-none focus:ring-4 focus:ring-leaf/15"
-            >
-              <X className="h-4 w-4" />
-              Cerrar camara
-            </button>
-          </div>
-          {scannerError ? (
-            <p
-              className="rounded-lg border border-clay/25 bg-[#fff1eb] p-3 text-sm font-semibold text-clay"
-              role="alert"
-            >
-              {scannerError}
-            </p>
-          ) : null}
+    <section className="mt-7">
+      <button type="button" onClick={startScanner} disabled={scanning || starting} className="inline-flex w-full items-center justify-center gap-3 rounded-xl bg-leaf px-5 py-4 font-semibold text-white hover:bg-moss disabled:opacity-60">
+        <Camera aria-hidden="true" className="h-5 w-5" />{starting ? "Abriendo cámara…" : "Escanear QR"}
+      </button>
+      <div hidden={!scanning} className="mt-4">
+        <video ref={videoRef} className="aspect-[4/3] w-full rounded-xl bg-ink object-cover" muted playsInline aria-label="Cámara para leer el QR" />
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <p aria-live="polite" className="text-sm text-ink/60">{status}</p>
+          <button type="button" onClick={stopScanner} className="inline-flex items-center gap-1 py-2 text-sm font-medium text-moss"><X aria-hidden="true" className="h-4 w-4" />Cerrar</button>
         </div>
-      ) : null}
-
-      <form className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
+      </div>
+      {error ? <p role="alert" className="mt-4 rounded-lg bg-[#fff1eb] p-4 text-sm leading-6 text-clay">{error}</p> : null}
+      <form action={pathname} className="mt-7 border-t border-ink/10 pt-6">
         <input type="hidden" name="location" value={locationSlug} />
-        <label className="grid gap-2">
-          <span className="text-sm font-semibold text-ink">Codigo del envase</span>
-          <input
-            name="code"
-            defaultValue={initialCode}
-            placeholder="ECO-001"
-            autoCapitalize="characters"
-            autoComplete="off"
-            className="h-12 rounded-lg border border-ink/15 bg-white px-4 text-base font-semibold uppercase text-ink outline-none transition focus:border-leaf focus:ring-4 focus:ring-leaf/10"
-          />
-        </label>
-        <button className="inline-flex h-12 items-center justify-center gap-2 self-end rounded-lg bg-ink px-5 font-semibold text-white transition hover:bg-moss focus:outline-none focus:ring-4 focus:ring-ink/15">
-          <Search className="h-4 w-4" />
-          Buscar
-        </button>
+        <label htmlFor="container-code" className="text-sm font-medium text-ink/70">O escribí el código</label>
+        <div className="mt-3 flex gap-2">
+          <input id="container-code" name="code" defaultValue={initialCode} required placeholder="ECO-001" autoCapitalize="characters" autoComplete="off" spellCheck={false} className="h-14 min-w-0 flex-1 rounded-xl border border-ink/20 bg-white px-4 text-lg uppercase outline-none focus:border-leaf focus:ring-2 focus:ring-leaf/15" />
+          <button className="rounded-xl border border-ink/20 bg-white px-5 font-semibold text-moss hover:bg-mint">Continuar</button>
+        </div>
       </form>
-      <p className="mt-3 flex items-start gap-2 text-sm leading-6 text-ink/60">
-        <QrCode className="mt-0.5 h-4 w-4 shrink-0 text-leaf" />
-        El escaneo solo identifica el envase. La entrega o devolucion se confirma en el paso
-        siguiente.
-      </p>
     </section>
   );
 }

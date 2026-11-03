@@ -29,7 +29,7 @@ async function runOperation(kind: OperationKind, formData: FormData) {
       revalidateContainerViews(result.qrCode);
       redirect(
         `/dashboard/entregar?location=${location}&success=${encodeURIComponent(
-          `Envase ${result.qrCode} entregado correctamente. Ahora figura en circulacion.`,
+          `${result.qrCode} quedó prestado. El cliente puede devolverlo en cualquier local EcoLoop.`,
         )}`,
       );
     }
@@ -39,7 +39,7 @@ async function runOperation(kind: OperationKind, formData: FormData) {
     revalidateContainerViews(result.qrCode);
     redirect(
       `/dashboard/recibir?location=${location}&success=${encodeURIComponent(
-        `Envase ${result.qrCode} recibido correctamente. Ya esta disponible en ${targetLocation.name}.`,
+        `${result.qrCode} volvió a ${targetLocation.name}. Ya sumó una nueva reutilización.`,
       )}`,
     );
   } catch (error) {
@@ -63,6 +63,8 @@ async function runOperation(kind: OperationKind, formData: FormData) {
 function revalidateContainerViews(qrCode: string) {
   revalidatePath("/");
   revalidatePath("/dashboard");
+  revalidatePath("/admin");
+  revalidatePath(`/dashboard/envases/${qrCode}`);
   revalidatePath("/dashboard/entregar");
   revalidatePath("/dashboard/recibir");
   revalidatePath(`/dashboard/qr/${qrCode}`);
